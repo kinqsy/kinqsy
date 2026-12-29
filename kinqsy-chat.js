@@ -212,7 +212,7 @@
       sending = true;
       try {
         var uid = await me();
-        if (!uid) throw new Error("Для отправки нужен вход.");
+        if (!uid) throw new Kinqsy.UserError("Для отправки нужен вход.");
         var r = await sb().from("messages").insert({ session_id: sid, sender_id: uid, body: body });
         if (r.error) throw r.error;
         if (openWins[sid] !== w) return;
@@ -220,7 +220,7 @@
         if (ta.value === original) ta.value = "";
         await loadLog(sid, otherId);
       } catch (error) {
-        if (openWins[sid] === w) w.querySelector(".kq-chat-err").textContent = (window.Kinqsy && window.Kinqsy.rateLimitMessage && window.Kinqsy.rateLimitMessage(error)) || "Не удалось отправить сообщение. Проверь соединение перед повторной отправкой.";
+        if (openWins[sid] === w) w.querySelector(".kq-chat-err").textContent = Kinqsy.errorMessage(error, "Не удалось отправить сообщение. Проверь соединение перед повторной отправкой.");
       } finally {
         sending = false;
       }
@@ -246,7 +246,7 @@
     overlay.querySelector("[data-end]").onclick = async function () {
       var r = await sb().rpc("close_chat", { sid: sid });
       if (r.error) {
-        if (w.querySelector(".kq-chat-err")) w.querySelector(".kq-chat-err").textContent = r.error.message;
+        if (w.querySelector(".kq-chat-err")) w.querySelector(".kq-chat-err").textContent = Kinqsy.errorMessage(r.error, "Не удалось завершить чат.");
         close();
         return;
       }

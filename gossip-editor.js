@@ -548,7 +548,9 @@
       busy = false;
       if (up.error) {
         URL.revokeObjectURL(local); syncTools();
-        say(/not found|bucket/i.test(String(up.error.message || "")) ? "хранилище для медиа ещё не настроено на сервере (нужна миграция 2B)" : "не удалось загрузить файл");
+        say(/bucket.*not found/i.test(String(up.error.message || ""))
+          ? "Хранилище файлов пока недоступно."
+          : Kinqsy.errorMessage(up.error, "Не удалось загрузить файл."));
         return;
       }
       uploaded[path] = true;

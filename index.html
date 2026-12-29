@@ -257,8 +257,8 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="kinqsy-auth-captcha.js"></script>
-    <script src="kinqsy-core.js?v=notifications-1"></script>
+    <script src="kinqsy-auth-captcha.js?v=ru-errors-1"></script>
+    <script src="kinqsy-core.js?v=ru-errors-1"></script>
     <script src="kinqsy-notifications.js"></script>
     <script>
 (function () {
@@ -356,7 +356,7 @@
 
             if (error && !data) {
                 if (counter) counter.textContent = "ошибка загрузки";
-                if (latest) latest.textContent = error.message;
+                if (latest) latest.textContent = Kinqsy.errorMessage(error, "Не удалось загрузить последние записи.");
                 return;
             }
 
@@ -445,18 +445,18 @@
         var delivered = false;
         try {
             var client = window.__kinqsy_sb;
-            if (!client) throw new Error("Нет подключения");
+            if (!client) throw new Kinqsy.UserError("Нет подключения.");
             var session = await client.auth.getSession();
             if (session.error) throw session.error;
             var uid = session.data && session.data.session && session.data.session.user.id;
             if (!uid) { err.textContent = "Для отправки войди в аккаунт"; return; }
             var result = await client.rpc("submit_quote_suggestion", { p_text: text, p_author: author || null });
             if (result.error) throw result.error;
-            if (!result.data || !/^[0-9a-f-]{36}$/i.test(String(result.data))) throw new Error("Нет подтверждения сохранения");
+            if (!result.data || !/^[0-9a-f-]{36}$/i.test(String(result.data))) throw new Kinqsy.UserError("Сервер не подтвердил сохранение цитаты.");
             err.textContent = "Цитата сохранена. Номер: " + result.data + ". Обнови раздел «Цитаты» в админке.";
             delivered = true;
         } catch (error) {
-            err.textContent = (window.Kinqsy && window.Kinqsy.rateLimitMessage && window.Kinqsy.rateLimitMessage(error)) || "Отправка не подтверждена. Проверь соединение перед повторной попыткой.";
+            err.textContent = Kinqsy.errorMessage(error, "Отправка не подтверждена. Проверь соединение перед повторной попыткой.");
         } finally {
             button.disabled = delivered;
         }
@@ -516,9 +516,9 @@
     loadHome();
 })();
     </script>
-<script src="kinqsy-chat.js"></script>
-<script src="kinqsy-player.js"></script>
-<script src="kinqsy-reports.js?v=reports-2"></script>
+<script src="kinqsy-chat.js?v=ru-errors-1"></script>
+<script src="kinqsy-player.js?v=ru-errors-1"></script>
+<script src="kinqsy-reports.js?v=ru-errors-1"></script>
 </body>
 </html>
 

@@ -35,7 +35,7 @@
     var res = await sb.from("gossip_topics").select("id, name, created_at").order("name");
     var box = document.getElementById("g-topic-list");
     if (res.error) {
-      if (box) box.innerHTML = '<div class="soft">темы появятся после SQL-миграции</div>';
+      if (box) box.innerHTML = '<div class="soft">Не удалось загрузить темы.</div>';
       return;
     }
     paintTopics(res.data || [], (q || "").toLowerCase());
@@ -79,7 +79,9 @@
     if (!uid) { err.textContent = "нужен вход"; return; }
     var res = await sb.from("gossip_topics").insert({ name: name, created_by: uid }).select("id, name").single();
     if (res.error) {
-      err.textContent = /unique|duplicate/i.test(res.error.message || "") ? "такая тема уже есть" : "не сохранилось";
+      err.textContent = res.error.code === "23505" || /unique|duplicate/i.test(res.error.message || "")
+        ? "Такая тема уже есть."
+        : Kinqsy.errorMessage(res.error, "Не удалось сохранить тему.");
       return;
     }
     document.getElementById("g-topic-form").style.display = "none";

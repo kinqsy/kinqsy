@@ -113,12 +113,12 @@
         var session = await sb.auth.getSession();
         if (session.error) throw session.error;
         var uid = session.data && session.data.session && session.data.session.user.id;
-        if (!uid) throw new Error("Сначала войди в аккаунт");
+        if (!uid) throw new Kinqsy.UserError("Сначала войди в аккаунт");
         var outgoing = await sb.from("friendships").select("addressee_id").eq("requester_id", uid).eq("status", "accepted");
         var incoming = await sb.from("friendships").select("requester_id").eq("addressee_id", uid).eq("status", "accepted");
         if (outgoing.error || incoming.error) throw outgoing.error || incoming.error;
         var ids = Array.from(new Set((outgoing.data || []).map(function (r) { return r.addressee_id; }).concat((incoming.data || []).map(function (r) { return r.requester_id; }))));
-        if (!ids.length) throw new Error("Нет друзей для пересылки");
+        if (!ids.length) throw new Kinqsy.UserError("Нет друзей для пересылки");
         var profiles = await sb.from("profiles").select("id,display_name").in("id", ids);
         if (profiles.error) throw profiles.error;
         var choices = ids.map(function (id) {
@@ -127,7 +127,7 @@
         });
         var friend = await shareDialog("Кому отправить?", choices);
         if (friend === null) return;
-        if (!choices.some(function (choice) { return choice.id === friend; })) throw new Error("Выбери друга из списка");
+        if (!choices.some(function (choice) { return choice.id === friend; })) throw new Kinqsy.UserError("Выбери друга из списка");
         var pair = [uid, friend].sort();
         async function findSession() {
           return sb.from("chat_sessions").select("id").eq("user_a", pair[0]).eq("user_b", pair[1]).eq("status", "open").maybeSingle();
@@ -139,12 +139,12 @@
           if (chat.error && chat.error.code === "23505") chat = await findSession();
           if (chat.error) throw chat.error;
         }
-        if (!chat.data) throw new Error("Не удалось открыть диалог");
+        if (!chat.data) throw new Kinqsy.UserError("Не удалось открыть диалог");
         var sent = await sb.from("messages").insert({ session_id: chat.data.id, sender_id: uid, body: "gossip:" + s.getAttribute("data-id") });
         if (sent.error) throw sent.error;
         await shareDialog("Отправлено", null, "Пост отправлен другу в переписку.");
       } catch (error) {
-        await shareDialog("Не удалось переслать", null, error.message || "Проверь соединение перед повторной попыткой.");
+        await shareDialog("Не удалось переслать", null, Kinqsy.errorMessage(error, "Проверь соединение перед повторной попыткой."));
       } finally {
         s.disabled = false;
         sharing = false;
@@ -188,7 +188,7 @@
         if (result.error && result.error.code !== "23505") throw result.error;
         reportError.textContent = result.error ? "Жалоба на этот пост уже отправлена" : "Жалоба отправлена в админку";
       } catch (error) {
-        reportError.textContent = (window.Kinqsy && window.Kinqsy.rateLimitMessage && window.Kinqsy.rateLimitMessage(error)) || "Отправка не подтверждена. Проверь соединение перед повторной попыткой.";
+        reportError.textContent = Kinqsy.errorMessage(error, "Отправка не подтверждена. Проверь соединение перед повторной попыткой.");
       } finally { button.disabled = false; }
     };
   }

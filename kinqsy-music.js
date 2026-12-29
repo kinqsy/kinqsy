@@ -75,7 +75,7 @@
 
   async function searchDeezer(q) {
     var r = await fetch("https://api.deezer.com/search/album?q=" + encodeURIComponent(q) + "&limit=25");
-    if (!r.ok) throw new Error("deezer " + r.status);
+    if (!r.ok) throw new Kinqsy.UserError("Поиск музыки сейчас недоступен. Попробуй позже.");
     var j = await r.json();
     return (j.data || []).map(mapDeezer);
   }
@@ -83,7 +83,7 @@
   async function searchItunes(q) {
     var r = await fetch("https://itunes.apple.com/search?term=" + encodeURIComponent(q) +
       "&entity=album&limit=25&country=ru");
-    if (!r.ok) throw new Error("itunes " + r.status);
+    if (!r.ok) throw new Kinqsy.UserError("Поиск музыки сейчас недоступен. Попробуй позже.");
     var j = await r.json();
     return (j.results || []).map(mapItunes);
   }
@@ -93,7 +93,7 @@
       ? "https://api.deezer.com/chart/" + encodeURIComponent(genreId) + "/albums"
       : "https://api.deezer.com/chart/0/albums";
     var r = await fetch(path);
-    if (!r.ok) throw new Error("deezer chart " + r.status);
+    if (!r.ok) throw new Kinqsy.UserError("Поиск музыки сейчас недоступен. Попробуй позже.");
     var j = await r.json();
     return (j.data || []).map(mapDeezer);
   }
@@ -120,7 +120,7 @@
     var yearFrom = opts.yearFrom ? Number(opts.yearFrom) : 0;
     var yearTo = opts.yearTo ? Number(opts.yearTo) : 0;
     if (!q && !artist && !genre && !yearFrom && !yearTo) {
-      throw new Error("введи название, исполнителя или жанр / год");
+      throw new Kinqsy.UserError("Введи название или имя исполнителя либо выбери жанр или год.");
     }
 
     var meta = genreMeta(genre);

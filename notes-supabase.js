@@ -71,7 +71,7 @@ let broken = 0;
 });
 return { heart: heart, broken: broken };
 }
-async function addReaction(payload) { const { error } = await supabaseClient.from("reactions").insert(payload); if (error) { alert("Ошибка: " + error.message); return false; } return true; }
+async function addReaction(payload) { const { error } = await supabaseClient.from("reactions").insert(payload); if (error) { alert(Kinqsy.errorMessage(error, "Не удалось поставить реакцию.")); return false; } return true; }
 function reactionsHtml(counts, kind, id) {
   return (
     '<div class="reactions" data-kind="' + kind + '" data-id="' + id + '">' +
@@ -207,7 +207,7 @@ else if (bgKey === "clear") article.style.background = "rgba(255, 255, 255, 0.08
 '</div>' +
         '<div class="comments">' +
             '<div class="comments-list">' + commentsHtml + '</div>' +
-            '<form class="comment-form">' +
+            '<form class="comment-form" novalidate>' +
                 '<textarea name="content" placeholder="оставить комментарий" maxlength="500" required></textarea>' +
                 '<button type="submit">отправить</button>' +
             '</form>' +
@@ -227,7 +227,8 @@ else if (bgKey === "clear") article.style.background = "rgba(255, 255, 255, 0.08
         const submitBtn = form.querySelector("button");
 
         if (!content) {
-            alert("Напиши комментарий");
+            alert("Напиши комментарий.");
+            textInput.focus();
             return;
         }
 
@@ -254,7 +255,7 @@ const { error } = await supabaseClient.from("comments").insert({
         submitBtn.disabled = false;
 
         if (error) {
-            alert("Ошибка: " + error.message);
+            alert(Kinqsy.errorMessage(error, "Не удалось отправить комментарий."));
             return;
         }
 
@@ -355,7 +356,8 @@ async function loadNotes() {
         .order("created_at", { ascending: false });
 
     if (error) {
-        feed.innerHTML = '<div class="empty">Supabase error: ' + error.message + '</div>';
+        feed.innerHTML = '<div class="empty"></div>';
+        feed.firstElementChild.textContent = Kinqsy.errorMessage(error, "Не удалось загрузить заметки.");
         console.error(error);
         return;
     }
@@ -478,7 +480,7 @@ if (editBtn) {
     var m = document.getElementById("del-post-modal");
     if (m) m.classList.remove("open");
     pendingDeletePostId = null;
-    if (error) alert(error.message);
+    if (error) alert(Kinqsy.errorMessage(error, "Не удалось удалить заметку."));
     else loadNotes();
   };
 
@@ -514,7 +516,7 @@ if (editBtn) {
       if (!del.data || !del.data.length) {
         var del2 = await supabaseClient.from("comments").delete().eq("id", Number(cid)).select("id");
         if (del2.error) throw del2.error;
-        if (!del2.data || !del2.data.length) throw new Error("не удалилось — RLS comments");
+        if (!del2.data || !del2.data.length) throw new Error("Не удалось удалить комментарий. Проверь, что у тебя есть доступ к записи.");
       }
       pendingDeleteComment = null;
       loadNotes();
@@ -552,12 +554,12 @@ if (editBtn) {
     if (!pendingDeleteComment) { if (err) err.textContent = "комментарий не выбран"; return; }
     var cid = pendingDeleteComment.id;
     var del = await supabaseClient.from("comments").delete().eq("id", cid).select("id");
-    if (del.error) { if (err) err.textContent = del.error.message; return; }
+    if (del.error) { if (err) err.textContent = Kinqsy.errorMessage(del.error, "Не удалось удалить комментарий."); return; }
     if (!del.data || !del.data.length) {
       var del2 = await supabaseClient.from("comments").delete().eq("id", Number(cid)).select("id");
-      if (del2.error) { if (err) err.textContent = del2.error.message; return; }
+      if (del2.error) { if (err) err.textContent = Kinqsy.errorMessage(del2.error, "Не удалось удалить комментарий."); return; }
       if (!del2.data || !del2.data.length) {
-        if (err) err.textContent = "не удалилось — RLS на comments";
+        if (err) err.textContent = "Не удалось удалить комментарий. Проверь, что у тебя есть доступ к записи.";
         return;
       }
     }

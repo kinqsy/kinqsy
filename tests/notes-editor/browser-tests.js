@@ -38,6 +38,7 @@ check(KQL.compose.decor().objs.some(o=>o.text==='independent'&&o.size===25&&o.bo
 window.__testMode='error';await document.getElementById('compose-publish').onclick();
 check(document.getElementById('compose-overlay').classList.contains('open'),'failed full save keeps editor open');
 check(document.getElementById('compose-error').textContent.includes('черновик'),'failure keeps local draft');
+check(!/[a-z]/i.test(document.getElementById('compose-error').textContent),'server save failure displays only Russian text');
 check(window.__writes.length===1 && window.__writes[0].decor.v===3,'no fallback write without decor');
 KQL.compose.reset();await document.getElementById('compose-restore-draft').onclick();check(KQL.compose.decor().objs.some(o=>o.text==='independent'),'draft restore recovers composition');
 window.__testMode='throw';await document.getElementById('compose-publish').onclick();check(!document.getElementById('compose-publish').disabled,'network rejection releases publish button');
