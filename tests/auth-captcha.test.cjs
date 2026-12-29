@@ -139,7 +139,7 @@ test("all Auth call sites pass the CAPTCHA token and preserve signup and recover
   }
   for (const file of readdirSync(root).filter(name => name.endsWith(".html"))) {
     const html = read(file);
-    const core = html.indexOf('<script src="kinqsy-core.js">');
+    const core = html.search(/<script src="kinqsy-core\.js(?:\?[^"]*)?">/);
     if (core === -1) continue;
     const captcha = html.indexOf('<script src="kinqsy-auth-captcha.js">');
     assert.ok(captcha >= 0 && captcha < core, file);
