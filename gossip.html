@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GOSSIP — KINQSY.LOL</title>
 <link rel="icon" href="icon-192.png" type="image/png">
-<link rel="stylesheet" href="kinqsy-theme.css">
+<link rel="stylesheet" href="kinqsy-theme.css?v=notifications-1">
 <link rel="stylesheet" href="kinqsy-skins.css">
 <link rel="stylesheet" href="kinqsy-finish.css">
 <link rel="stylesheet" href="gossip-player.css">
@@ -282,7 +282,8 @@ input::placeholder, textarea::placeholder { color: rgba(244,227,234,.5); }
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="kinqsy-auth-captcha.js"></script>
-<script src="kinqsy-core.js"></script>
+<script src="kinqsy-core.js?v=notifications-1"></script>
+<script src="kinqsy-notifications.js"></script>
 <script>
 var CATS = ["confessions","stories","relationships","work","life","random","questions"];
 var CAT_LABELS = {
@@ -331,6 +332,12 @@ function syncCategoryUi() {
 }
 
 function setCategory(cat) {
+  var url = new URL(location.href);
+  if (url.searchParams.has("post")) {
+    url.searchParams.delete("post");
+    url.hash = "";
+    history.replaceState(null, "", url);
+  }
   filterCat = cat || "";
   syncCategoryUi();
   loadFeed();
@@ -427,6 +434,7 @@ async function loadFeed() {
   var q = sb.from("gossip_cards")
     .select("id, title, content, gossip_category, visibility, author_mode, author_alias, author_id, author_label, comments_enabled, created_at")
     .order("created_at", { ascending: false });
+  var linkedPost = new URLSearchParams(location.search).get("post");
   var topic = window.gossipActiveTopic && window.gossipActiveTopic();
   if (topic && topic.id) {
     var lab = await sb.from("gossip_topic_labels").select("post_id").eq("topic_id", topic.id);
@@ -434,8 +442,12 @@ async function loadFeed() {
     if (!ids.length) { feed.innerHTML = '<div class="soft">в этой теме пока пусто</div>'; return; }
     q = q.in("id", ids);
   } else {
-    q = q.limit(40);
-    if (filterCat) q = q.eq("gossip_category", filterCat);
+    if (!filterCat && /^\d+$/.test(linkedPost || "")) {
+      q = q.eq("id", linkedPost);
+    } else {
+      q = q.limit(40);
+      if (filterCat) q = q.eq("gossip_category", filterCat);
+    }
   }
   var res = await q;
   if (res.error) { feed.innerHTML = '<div class="soft">' + esc(friendlyError(res.error, "gossip сейчас не загружается")) + '</div>'; return; }

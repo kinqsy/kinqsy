@@ -71,22 +71,37 @@
   function ensureMeNav() {
     var star = document.getElementById("admin-star");
     var me = document.getElementById("nav-me");
+    var menu = star && star.closest(".top-menu");
+    var account = menu && menu.querySelector(".top-menu-account");
+    if (menu && !account) {
+      var links = document.createElement("div");
+      links.className = "top-menu-links";
+      menu.querySelectorAll("a[id^='nav-']:not(#nav-me)").forEach(function (link) {
+        links.appendChild(link);
+      });
+      account = document.createElement("div");
+      account.className = "top-menu-account";
+      account.appendChild(star);
+      menu.append(links, account);
+      menu.classList.add("top-menu-grouped");
+    }
     if (!document.getElementById("kinqsy-navme-style")) {
       var st = document.createElement("style");
       st.id = "kinqsy-navme-style";
       st.textContent = [
         ".top-menu{position:fixed!important;top:0;left:0;right:0;width:100%;z-index:1000}",
         ".top-menu .star{position:absolute;right:12px;top:50%;transform:translateY(-50%);margin-left:0}",
-        "#nav-me{position:absolute;right:36px;top:50%;transform:translateY(-50%);margin:0;font-size:13px;font-weight:bold;opacity:.88;text-decoration:none;color:inherit;padding:0 8px;white-space:nowrap}",
-        "@media (max-width:700px){#nav-me{right:34px;font-size:12px;max-width:28vw;overflow:hidden;text-overflow:ellipsis}}"
+        "#nav-me{position:absolute;right:36px;top:50%;transform:translateY(-50%);margin:0;font-size:13px;font-weight:bold;opacity:.88;text-decoration:none;color:inherit;padding:0 8px;white-space:nowrap}"
       ].join("");
       document.head.appendChild(st);
     }
-    if (!me && star && star.parentNode) {
-      me = document.createElement("a");
-      me.id = "nav-me";
-      me.className = "nav-me";
-      star.parentNode.insertBefore(me, star);
+    if (star && star.parentNode) {
+      if (!me) {
+        me = document.createElement("a");
+        me.id = "nav-me";
+        me.className = "nav-me";
+      }
+      if (me.parentNode !== star.parentNode) star.parentNode.prepend(me);
     }
     refreshMeNav();
   }
@@ -1050,11 +1065,16 @@
     onLoginSuccess = options.onLoginSuccess || null;
     sb = getClient();
     fixMenu();
+    var accountMenu = sb && global.KinqsyNotifications && document.querySelector(".top-menu-account");
+    var notifications = accountMenu ? global.KinqsyNotifications.mount(sb, accountMenu) : null;
     ensureChip();
     refreshChip();
     refreshMeNav();
     if (sb && sb.auth && sb.auth.onAuthStateChange) {
-      sb.auth.onAuthStateChange(function (event) {
+      sb.auth.onAuthStateChange(function (event, session) {
+        if (notifications) {
+          setTimeout(function () { notifications.setUser(session ? session.user.id : null); }, 0);
+        }
         if (event === "SIGNED_OUT") recoveryFlow = false;
         if (event === "PASSWORD_RECOVERY") {
           recoveryFlow = true;
@@ -1063,6 +1083,8 @@
         }
         setTimeout(function () { refreshChip(); refreshMeNav(); }, 0);
       });
+    } else if (notifications) {
+      currentUserId().then(notifications.setUser);
     }
     wireAuthOnce();
     accountExtra = options.onStarLoggedIn || null;
