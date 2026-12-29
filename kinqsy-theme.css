@@ -342,6 +342,9 @@ footer .socials svg,
   margin-left: 6px;
 }
 
+.top-menu-links,
+.top-menu-account { display: contents; }
+
 .back-to-top-fixed:hover { background: rgba(255,255,255,0.22); }
 
 /* ----- privacy gate (общий) ----- */
@@ -355,7 +358,72 @@ footer .socials svg,
 @media (max-width: 700px) {
   .kq-title { font-size: clamp(55px, 17vw, 100px); letter-spacing: -4px; }
   .top-menu { justify-content: flex-start; overflow-x: auto; padding: 0 8px; gap: 12px; }
+  :root { --kq-menu-h: 76px; }
   .top-menu a { font-size: 16px; }
+  .top-menu.top-menu-grouped {
+    display: grid;
+    grid-template-rows: 40px minmax(0, 1fr);
+    height: var(--kq-menu-h);
+    box-sizing: border-box;
+    align-items: stretch;
+    justify-content: stretch;
+    gap: 0;
+    padding: 0;
+    overflow: visible;
+    background: var(--kq-mobile-menu-bg, rgba(247,224,234,.42));
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: none;
+  }
+  .top-menu-links,
+  .top-menu-account {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    padding: 0 12px;
+  }
+  .top-menu-links {
+    gap: clamp(8px, 2.4vw, 14px);
+    justify-content: safe center;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .top-menu .top-menu-links a {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .top-menu-account {
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    border-top: 1px solid rgba(255,255,255,.2);
+  }
+  .top-menu-account #nav-me,
+  .top-menu-account #kq-env,
+  .top-menu .top-menu-account .star {
+    position: relative;
+    inset: auto;
+    right: auto !important;
+    transform: none;
+    margin: 0;
+  }
+  .top-menu-account #nav-me {
+    max-width: 60vw !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 6px 4px;
+    font-size: 13px;
+  }
+  .top-menu-account #kq-env,
+  .top-menu .top-menu-account .star {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 32px;
+  }
   footer, .kq-footer { grid-template-columns: 1fr; gap: 12px; text-align: center; }
 }
 
@@ -880,3 +948,147 @@ h1, .kq-title, .site-title, .notes-title, .quotes-title, .dreams-title, .about-t
   color: #492937;
 }
 #auth-overlay #auth-error { color: #861433; font-weight: bold; }
+
+#kq-notification-toggle[hidden], #kq-notification-toggle [hidden],
+#kq-notification-panel[hidden], #kq-notification-panel [hidden] { display: none; }
+
+#kq-notification-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #3a2030;
+  cursor: pointer;
+}
+
+body[data-skin="gossip"] #kq-notification-toggle { color: #f0c9d6; }
+#kq-notification-toggle:hover,
+#kq-notification-toggle[aria-expanded="true"] { background: rgba(240,201,214,.34); }
+
+.kq-notification-badge {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  min-width: 15px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border: 1px solid #fff3f7;
+  border-radius: 999px;
+  background: #9c315f;
+  color: #fff;
+  font: 700 9px/13px Arial, sans-serif;
+  text-align: center;
+}
+
+#kq-notification-panel {
+  position: fixed;
+  z-index: 1002;
+  inset: calc(var(--kq-menu-h) + 8px) 12px auto auto;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(470px, calc(100dvh - var(--kq-menu-h) - 24px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid #fff;
+  border-radius: 18px;
+  background: #fff3f7;
+  color: #331e2b;
+  box-shadow: 0 12px 36px rgba(58,32,48,.23);
+  font: 14px/1.35 Arial, sans-serif;
+}
+
+#kq-notification-panel header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+#kq-notification-panel h2 { flex: 1; margin: 0; font: 700 18px Georgia, serif; }
+#kq-notification-panel button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: #f2dce6;
+  color: #672743;
+  cursor: pointer;
+  font: 700 11px/1.4 Arial, sans-serif;
+}
+#kq-notification-panel .kq-notification-close { width: 30px; height: 30px; padding: 0; font-size: 19px; }
+#kq-notification-panel :focus-visible, #kq-notification-toggle:focus-visible { outline: 2px solid #9c315f; outline-offset: 2px; }
+.kq-notification-status { margin: 12px 4px; color: #684653; }
+#kq-notification-panel ul { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+#kq-notification-panel a {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px 8px 23px;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+#kq-notification-panel a.unread { background: #f8e3ec; }
+#kq-notification-panel a:hover { background: #efd4e1; }
+#kq-notification-panel a.unread::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9c315f;
+}
+#kq-notification-panel a span, #kq-notification-panel time { color: #684653; }
+#kq-notification-panel time { font-size: 11px; }
+#pending-list, [id^="post-"]:target { scroll-margin-top: calc(var(--kq-menu-h) + 14px); }
+
+@media (width > 700px) {
+  .top-menu.top-menu-grouped:has(.has-notifications) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+    gap: 0;
+  }
+  .top-menu:has(.has-notifications) .top-menu-links {
+    grid-row: 1;
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 1.5vw, 18px);
+  }
+  .top-menu .top-menu-account.has-notifications {
+    grid-row: 1;
+    grid-column: 3;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 12px 0 8px;
+  }
+  .top-menu-account.has-notifications #nav-me,
+  .top-menu-account.has-notifications #kq-env,
+  .top-menu-account.has-notifications #admin-star {
+    position: relative;
+    inset: auto;
+    right: auto !important;
+    transform: none;
+    margin: 0;
+  }
+  .top-menu-account.has-notifications #nav-me {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 4px;
+  }
+  .top-menu-account.has-notifications #kq-env,
+  .top-menu-account.has-notifications #admin-star { flex-shrink: 0; }
+}

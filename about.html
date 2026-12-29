@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ABOUT — KINQSY.LOL</title>
     <link rel="icon" href="icon-192.png" type="image/png">
-    <link rel="stylesheet" href="kinqsy-theme.css">
+    <link rel="stylesheet" href="kinqsy-theme.css?v=notifications-1">
     <link rel="stylesheet" href="kinqsy-skins.css">
     <link rel="stylesheet" href="kinqsy-finish.css">
     <link rel="icon" href="favicon.png" type="image/png">
@@ -917,6 +917,7 @@
     <script src="kinqsy-games.js?v=ru-errors-1"></script>
     <script src="kinqsy-auth-captcha.js?v=ru-errors-1"></script>
     <script src="kinqsy-core.js?v=ru-errors-1"></script>
+    <script src="kinqsy-notifications.js"></script>
     <script>
 (function () {
     var SUPABASE_URL = "https://rgkfegdtxaojceknnzlr.supabase.co";
@@ -1497,12 +1498,14 @@
                 }
                 await sb.from("friendships").update({ status: "accepted" }).eq("id", btn.getAttribute("data-accept"));
                 loadFriends();
+                if (window.KinqsyNotifications) KinqsyNotifications.refresh();
             };
         });
         listEl.querySelectorAll("[data-decline]").forEach(function (btn) {
             btn.onclick = async function () {
                 await sb.from("friendships").delete().eq("id", btn.getAttribute("data-decline"));
                 loadFriends();
+                if (window.KinqsyNotifications) KinqsyNotifications.refresh();
             };
         });
         listEl.querySelectorAll("[data-cancel]").forEach(function (btn) {
