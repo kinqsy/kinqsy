@@ -141,7 +141,7 @@ test("all Auth call sites pass the CAPTCHA token and preserve signup and recover
     const html = read(file);
     const core = html.search(/<script src="kinqsy-core\.js(?:\?[^"]*)?">/);
     if (core === -1) continue;
-    const captcha = html.indexOf('<script src="kinqsy-auth-captcha.js">');
+    const captcha = html.search(/<script src="kinqsy-auth-captcha\.js(?:\?[^"]*)?">/);
     assert.ok(captcha >= 0 && captcha < core, file);
   }
 });

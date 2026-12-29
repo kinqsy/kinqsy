@@ -974,7 +974,7 @@
     document.getElementById("acc-newcode").onclick = async function () {
       var n = makeFriendCode();
       var up = await getClient().from("profiles").update({ friend_code: n, updated_at: new Date().toISOString() }).eq("id", uid);
-      if (up.error) err.textContent = authError(up.error);
+      if (up.error) err.textContent = errorMessage(up.error, "Не удалось загрузить аватар.");
       else document.getElementById("acc-code").textContent = n;
     };
     async function signOutAccount(scope, button) {
@@ -1129,6 +1129,41 @@
     return match ? "Слишком часто. Повтори через " + Math.max(1, Number(match[1])) + " с." : "Слишком часто. Попробуй позже.";
   }
 
+  class UserError extends Error {}
+
+  function errorMessage(error, fallback) {
+    if (error instanceof UserError) return error.message;
+    var rateLimit = rateLimitMessage(error);
+    if (rateLimit) return rateLimit;
+
+    var code = String(error && (error.code || error.errorCode) || "");
+    var message = String(error && error.message || "");
+    var status = Number(error && (error.status || error.statusCode));
+    if (message === "maximum five friends per user") return "Можно добавить максимум пять друзей.";
+    if (message === "post not found") return "Запись не найдена.";
+    if (message === "reason must contain 5 to 1000 characters") return "Укажи причину удаления длиной от 5 до 1000 символов.";
+    if (status === 401 || code === "28000" || code === "PGRST301" || /authentication required|not authenticated|jwt expired/i.test(message)) {
+      return "Войди в аккаунт и попробуй снова.";
+    }
+    if (status === 403 || code === "42501" || /row-level security|permission denied|^not allowed$|^forbidden$/i.test(message)) {
+      return "Недостаточно прав для этого действия.";
+    }
+    if (status === 429) return "Слишком много запросов. Попробуй позже.";
+    if (status === 413 || code === "EntityTooLarge" || /maximum allowed size|payload too large|file too large/i.test(message)) {
+      return "Файл слишком большой.";
+    }
+    if (status === 415 || code === "InvalidMimeType" || /mime type .*not supported|unsupported media type/i.test(message)) {
+      return "Этот формат файла не поддерживается.";
+    }
+    if (code === "23505" || /duplicate key value/i.test(message)) return "Такая запись уже существует.";
+    if (error && error.name === "QuotaExceededError") return "В локальном хранилище браузера закончилось место.";
+    if (/failed to fetch|network\s*error|load failed|network request failed/i.test(message)) {
+      return "Проверь подключение к интернету и попробуй снова.";
+    }
+    if (status === 408 || status === 504 || /timed out|timeout/i.test(message)) return "Сервер не ответил вовремя. Попробуй ещё раз.";
+    return fallback || "Не удалось выполнить действие. Попробуй ещё раз.";
+  }
+
   var passwordRules = "Минимум 6 символов. Нужны маленькая и большая латинские буквы (a и A), цифра и спецсимвол (например, ! или ?).";
   var passwordHint = passwordRules + " Повтори пароль во втором поле.";
 
@@ -1145,7 +1180,7 @@
   function authError(error) {
     var message = error.message || "";
     var key = (error.code || "") + " " + message;
-    if (/^(Слишком много запросов|Проверка или запрос|Не удалось)/.test(message)) return message;
+    if (global.KQAuthCaptcha?.isLocalError?.(error)) return message;
     if (/should contain at least one character|password should be at least/i.test(key)) return passwordRules;
     if (/weak_password|pwned/i.test(key)) return "Этот пароль небезопасен. Придумай другой, более длинный пароль.";
     if (/invalid.credentials|invalid login/i.test(key)) return "Неверная почта или пароль.";
@@ -1169,6 +1204,8 @@
     passwordHint: passwordHint,
     passwordError: passwordError,
     rateLimitMessage: rateLimitMessage,
+    errorMessage: errorMessage,
+    UserError: UserError,
     sb: getClient,
     OWNER_ID: OWNER_ID,
     OWNER_SLUG: OWNER_SLUG,

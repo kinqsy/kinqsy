@@ -3,6 +3,9 @@
   const siteKey = "0x4AAAAAAGM3jKiZ0c2JsrQS";
   const apiUrl = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
   const retryMessage = "Не удалось пройти проверку. Повтори попытку.";
+  const rateLimitMessage = "Слишком много запросов. Подожди немного и попробуй снова.";
+  const pendingMessage = "Проверка или запрос уже выполняется.";
+  const requestErrorMessage = "Не удалось выполнить запрос. Проверь соединение и повтори.";
   const pending = new WeakMap();
   let loading;
 
@@ -70,7 +73,7 @@
     if (!error) return error;
     if (error.status === 429 || ["over_request_rate_limit", "over_email_send_rate_limit",
       "over_sms_send_rate_limit"].includes(error.code)) {
-      return { message: "Слишком много запросов. Подожди немного и попробуй снова." };
+      return { message: rateLimitMessage };
     }
     if (error.code === "captcha_failed") return { message: retryMessage };
     return error;
@@ -78,7 +81,7 @@
 
   async function run(anchor, request) {
     if (pending.has(anchor)) {
-      return { error: { message: "Проверка или запрос уже выполняется." } };
+      return { error: { message: pendingMessage } };
     }
     const attempt = { cancelled: false };
     pending.set(anchor, attempt);
@@ -89,7 +92,7 @@
       return { ...result, error: presentError(result.error) };
     } catch (error) {
       return { error: { message: error.message === retryMessage
-        ? retryMessage : "Не удалось выполнить запрос. Проверь соединение и повтори." } };
+        ? retryMessage : requestErrorMessage } };
     } finally {
       pending.delete(anchor);
     }
@@ -103,5 +106,9 @@
     }
   }
 
-  global.KQAuthCaptcha = { run, cancel };
+  function isLocalError(error) {
+    return [retryMessage, rateLimitMessage, pendingMessage, requestErrorMessage].includes(error && error.message);
+  }
+
+  global.KQAuthCaptcha = { run, cancel, isLocalError };
 })(window);

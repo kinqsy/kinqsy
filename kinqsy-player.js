@@ -28,7 +28,7 @@
   async function uid(requireSession) {
     var client = sb();
     if (!client) {
-      if (requireSession) throw new Error("Не удалось подключиться к аккаунтам сайта. Обнови страницу и попробуй снова.");
+      if (requireSession) throw new Kinqsy.UserError("Не удалось подключиться к аккаунтам сайта. Обнови страницу и попробуй снова.");
       return null;
     }
     var s = await client.auth.getSession();
@@ -406,15 +406,15 @@
           input.disabled = true;
           try {
             var id = await uid();
-            if (!id) throw new Error("Для изменения нужен вход");
+            if (!id) throw new Kinqsy.UserError("Для изменения нужен вход");
             var result = await sb().from("tracks").update({ title: name }).eq("id", t.id).eq("user_id", id).select("id");
             if (result.error) throw result.error;
-            if (!result.data || result.data.length !== 1) throw new Error("Трек не обновился: обнови библиотеку");
+            if (!result.data || result.data.length !== 1) throw new Kinqsy.UserError("Трек не обновился: обнови библиотеку");
             t.title = name;
             await openLib();
           } catch (error) {
             input.value = t.title;
-            alert("Не удалось переименовать трек: " + (error.message || "ошибка соединения"));
+            alert(Kinqsy.errorMessage(error, "Не удалось переименовать трек."));
           } finally {
             input.disabled = false;
             libraryBusy = false;
@@ -428,18 +428,18 @@
         var fileRemoved = false;
         try {
           var id = await uid();
-          if (!id || typeof t.path !== "string" || t.path.split("/")[0] !== id) throw new Error("Нет доступа к файлу трека");
+          if (!id || typeof t.path !== "string" || t.path.split("/")[0] !== id) throw new Kinqsy.UserError("Нет доступа к файлу трека");
           var removed = await sb().storage.from("user-audio").remove([t.path]);
           if (removed.error) throw removed.error;
           fileRemoved = true;
           var deleted = await sb().from("tracks").delete().eq("id", t.id).eq("user_id", id).select("id");
           if (deleted.error) throw deleted.error;
-          if (!deleted.data || deleted.data.length !== 1) throw new Error("Запись трека не удалена");
+          if (!deleted.data || deleted.data.length !== 1) throw new Kinqsy.UserError("Запись трека не удалена");
           if (audio) audio.pause();
           localStorage.removeItem("kq-music-state");
           await openLib();
         } catch (error) {
-          alert((fileRemoved ? "Файл удалён, но завершить удаление из библиотеки не удалось. Обнови библиотеку перед повторной попыткой. " : "Не удалось удалить трек. ") + (error.message || "ошибка соединения"));
+          alert(fileRemoved ? "Файл удалён, но завершить удаление из библиотеки не удалось. Обнови библиотеку перед повторной попыткой." : Kinqsy.errorMessage(error, "Не удалось удалить трек."));
         } finally {
           button.disabled = false;
           libraryBusy = false;
@@ -470,19 +470,19 @@
     var fileUploaded = false;
     try {
       var id = await uid(true);
-      if (!id) throw new Error("Для загрузки нужен вход");
+      if (!id) throw new Kinqsy.UserError("Для загрузки нужен вход");
       var path = id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2) + "-" + f.name.replace(/[^\w.-]+/g, "_");
       var up = await sb().storage.from("user-audio").upload(path, f, { contentType: f.type || "audio/mpeg", upsert: false });
       if (up.error) throw up.error;
       fileUploaded = true;
       var saved = await sb().from("tracks").insert({ user_id: id, title: f.name.replace(/\.[^.]+$/, "").slice(0, 80) || "трек", path: path, bytes: f.size }).select("id").single();
       if (saved.error) throw saved.error;
-      if (!saved.data || !saved.data.id) throw new Error("Запись трека не подтверждена");
+      if (!saved.data || !saved.data.id) throw new Kinqsy.UserError("Запись трека не подтверждена");
       status.textContent = "Трек добавлен";
       await loadTracks();
       renderLibrary(document.getElementById("kq-music-lib"));
     } catch (error) {
-      status.textContent = (fileUploaded ? "Файл загружен, но сохранение в библиотеке не подтверждено. Обнови библиотеку перед повторной загрузкой. " : "Не удалось загрузить трек. ") + (error.message || "ошибка соединения");
+      status.textContent = fileUploaded ? "Файл загружен, но сохранение в библиотеке не подтверждено. Обнови библиотеку перед повторной загрузкой." : Kinqsy.errorMessage(error, "Не удалось загрузить трек.");
     } finally {
       button.disabled = false;
       input.disabled = false;

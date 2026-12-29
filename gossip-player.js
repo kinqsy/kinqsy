@@ -100,7 +100,7 @@
     var stack = String((e.reason && e.reason.stack) || "");
     if (stack.indexOf("kinqsy-player.js") >= 0) {
       console.warn("[gossip-player]", e.reason);
-      say("ошибка плеера: " + String((e.reason && e.reason.message) || "неизвестная").slice(0, 60));
+      say(Kinqsy.errorMessage(e.reason, "Ошибка плеера. Попробуй запустить воспроизведение снова."));
     }
   });
 

@@ -75,14 +75,14 @@ window.kqOpenStickerTray = async function () {
       if (err) err.textContent = "сохраняю…";
       if (!raw) { if (err) err.textContent = "пустое поле"; return; }
       var sb = kqSb();
-      if (!sb) { if (err) err.textContent = "нет подключения supabase"; return; }
+      if (!sb) { if (err) err.textContent = "Нет подключения к серверу."; return; }
       var sess = await sb.auth.getSession();
       var uid = sess.data && sess.data.session && sess.data.session.user && sess.data.session.user.id;
       var kind = host.dataset.newkind || "kaomoji";
       var ins = await sb.from("stickers").insert({ text: raw, user_id: uid, kind: kind }).select("id");
       if (ins.error) ins = await sb.from("stickers").insert({ text: raw, kind: kind }).select("id");
       if (ins.error) ins = await sb.from("stickers").insert({ text: raw }).select("id");
-      if (ins.error) { if (err) err.textContent = ins.error.message; return; }
+      if (ins.error) { if (err) err.textContent = Kinqsy.errorMessage(ins.error, "Не удалось добавить стикер."); return; }
       if (err) err.textContent = "добавлено";
       box.value = "";
       window.kqOpenStickerTray();
@@ -118,7 +118,7 @@ window.kqOpenStickerTray = async function () {
       var ins = await sb.from("stickers").insert({ text: raw, user_id: uid, kind: kind }).select("id");
       if (ins.error) ins = await sb.from("stickers").insert({ text: raw, kind: kind }).select("id");
       if (ins.error) ins = await sb.from("stickers").insert({ text: raw }).select("id");
-      if (ins.error) { err.textContent = ins.error.message; return; }
+      if (ins.error) { err.textContent = Kinqsy.errorMessage(ins.error, "Не удалось добавить стикер."); return; }
       document.getElementById("kq-sticker-new").value = "";
       window.kqOpenStickerTray();
       return;

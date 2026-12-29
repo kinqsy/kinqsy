@@ -453,8 +453,8 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="kinqsy-auth-captcha.js"></script>
-    <script src="kinqsy-core.js"></script>
+    <script src="kinqsy-auth-captcha.js?v=ru-errors-1"></script>
+    <script src="kinqsy-core.js?v=ru-errors-1"></script>
     <script>
 (function () {
     var sb = Kinqsy.sb();
@@ -709,7 +709,7 @@
                     author_name: post.author_name || "saved"
                 };
                 var { error } = await sb.from("posts").insert(window.KQMedia ? window.KQMedia.canonicalize(payload) : payload);
-                if (error) alert(error.message);
+                if (error) alert(Kinqsy.errorMessage(error, "Не удалось сохранить цитату на доску."));
                 else alert("сохранено на твою доску");
             });
         }
@@ -742,7 +742,7 @@
         if (request !== boardRequest) return;
 
         if (error) {
-            feed.innerHTML = '<div class="empty">' + escapeHtml(error.message) + '</div>';
+            feed.innerHTML = '<div class="empty">' + escapeHtml(Kinqsy.errorMessage(error, "Не удалось загрузить цитаты.")) + '</div>';
             return;
         }
 
@@ -920,7 +920,7 @@
         var { error } = await sb.from("posts").insert(window.KQMedia ? window.KQMedia.canonicalize(payload) : payload);
         if (error) {
             if (payload.is_public) {
-                err.textContent = "Не удалось опубликовать в общей ленте. " + error.message;
+                err.textContent = Kinqsy.errorMessage(error, "Не удалось опубликовать цитату в общей ленте.");
                 return;
             }
             // если новых колонок нет — упрощённый insert
@@ -936,10 +936,10 @@
                     basic.media_type = payload.media_type;
                 }
                 var retry = await sb.from("posts").insert(basic);
-                if (retry.error) { err.textContent = retry.error.message; return; }
-                err.textContent = "сохранено упрощённо — добавь колонки в posts (см. инструкцию)";
+                if (retry.error) { err.textContent = Kinqsy.errorMessage(retry.error, "Не удалось сохранить цитату."); return; }
+                err.textContent = "Цитата сохранена в упрощённом виде.";
             } else {
-                err.textContent = error.message;
+                err.textContent = Kinqsy.errorMessage(error, "Не удалось сохранить цитату.");
                 return;
             }
         }
@@ -977,7 +977,7 @@
             title: String(title).slice(0, 80),
             content: String(content).slice(0, MAX_QUOTE)
         }).eq("id", post.id);
-        if (error) alert(error.message);
+        if (error) alert(Kinqsy.errorMessage(error, "Не удалось сохранить изменения."));
         else loadBoard();
     };
 
@@ -1032,15 +1032,15 @@
     if (!sb) return;
     var { error } = await sb.from("posts").delete().eq("id", id);
     window.__pendingQuoteDeleteId = null;
-    if (error) alert(error.message);
+    if (error) alert(Kinqsy.errorMessage(error, "Не удалось удалить цитату."));
     else if (typeof loadBoard === "function") loadBoard();
     else location.reload();
   };
 })();
 </script>
-<script src="kinqsy-player.js"></script>
-<script src="kinqsy-chat.js"></script>
-<script src="kinqsy-reports.js?v=reports-2"></script>
+<script src="kinqsy-player.js?v=ru-errors-1"></script>
+<script src="kinqsy-chat.js?v=ru-errors-1"></script>
+<script src="kinqsy-reports.js?v=ru-errors-1"></script>
 </body>
 </html>
 

@@ -62,7 +62,7 @@
     if (who.error || !who.data || !who.data.ok) {
       document.getElementById("gate").style.display = "block";
       document.getElementById("gate").textContent = who.error
-        ? "Кабинет не подключён или нет доступа. " + who.error.message
+        ? Kinqsy.errorMessage(who.error, "Не удалось открыть кабинет.")
         : "Нет доступа к кабинету.";
       document.getElementById("app").style.display = "none";
       return;
@@ -109,7 +109,7 @@
       else if (name === "audit") await audit(box);
       else if (name === "settings") await settings(box);
     } catch (e) {
-      box.innerHTML = '<div class="err">' + esc(e.message || e) + '</div>';
+      box.innerHTML = '<div class="err">' + esc(Kinqsy.errorMessage(e, "Не удалось загрузить раздел.")) + '</div>';
     }
   }
 
@@ -191,7 +191,7 @@
   async function showReport(id, rows) {
     var item = rows.filter(function (x) { return x.id === id; })[0];
     var ctx = await sb.rpc("report_context", { p_id: id });
-    if (ctx.error) { setMsg(ctx.error.message || "Не удалось загрузить контекст жалобы", true); return; }
+    if (ctx.error) { setMsg(Kinqsy.errorMessage(ctx.error, "Не удалось загрузить контекст жалобы"), true); return; }
     var c = ctx.data || {};
     document.getElementById("detail").innerHTML =
       '<div class="glass"><div class="muted">' + esc(item.id) + '</div>' +
@@ -222,7 +222,7 @@
         setMsg(status === "rejected" ? "Жалоба отклонена. Пост сохранён." : "сохранено", false);
         await open("reports");
       } catch (error) {
-        setMsg(error.message || "Не удалось изменить жалобу", true);
+        setMsg(Kinqsy.errorMessage(error, "Не удалось изменить жалобу"), true);
       } finally {
         saving = false; save.disabled = reject.disabled = false;
       }
@@ -277,7 +277,7 @@
               setMsg(status === "published" ? "Цитата опубликована. Home обновляет подборку в течение минуты." : "Статус сохранён", false);
               await open(section);
             } catch (error) {
-              setMsg(error.message || "Не удалось сохранить статус", true);
+              setMsg(Kinqsy.errorMessage(error, "Не удалось сохранить статус"), true);
             } finally {
               saving = false;
               buttons.forEach(function (button, i) { button.disabled = disabledBefore[i]; });
@@ -302,7 +302,7 @@
     box.innerHTML = '<div class="filters"><input id="uq" placeholder="имя"><button id="us">найти</button></div><div id="list" class="queue"></div>';
     async function run() {
       var r = await sb.rpc("users_lookup", { p_q: document.getElementById("uq").value });
-      if (r.error) { document.getElementById("list").innerHTML = '<div class="err">' + esc(r.error.message) + '</div>'; return; }
+      if (r.error) { document.getElementById("list").innerHTML = '<div class="err">' + esc(Kinqsy.errorMessage(r.error, "Не удалось найти пользователя.")) + '</div>'; return; }
       document.getElementById("list").innerHTML = (r.data || []).map(function (x) {
         return '<div class="row"><span>' + esc(x.display_name || "без имени") + '</span><span class="muted">' + esc(x.id) + '</span></div>';
       }).join("") || '<div class="empty">ничего</div>';
@@ -332,7 +332,7 @@
         if (r.error) throw r.error;
         setMsg("удалено", false);
       } catch (error) {
-        setMsg(error.message || "Не удалось удалить. Проверь соединение и журнал перед повторной попыткой.", true);
+        setMsg(Kinqsy.errorMessage(error, "Не удалось удалить. Проверь соединение и журнал перед повторной попыткой."), true);
       } finally {
         button.disabled = false;
       }
@@ -350,7 +350,7 @@
     var picked = null;
     document.getElementById("find").onclick = async function () {
       var r = await sb.rpc("users_lookup", { p_q: document.getElementById("uname").value });
-      if (r.error) { document.getElementById("found").innerHTML = '<div class="err">' + esc(r.error.message) + '</div>'; return; }
+      if (r.error) { document.getElementById("found").innerHTML = '<div class="err">' + esc(Kinqsy.errorMessage(r.error, "Не удалось найти пользователя.")) + '</div>'; return; }
       document.getElementById("found").innerHTML = (r.data || []).map(function (x) {
         return '<button class="row" data-id="' + esc(x.id) + '" data-name="' + esc(x.display_name || "") + '"><span>' + esc(x.display_name || "без имени") + '</span><span class="muted">выбрать</span></button>';
       }).join("") || '<div class="empty">аккаунт не найден</div>';
@@ -365,7 +365,7 @@
       if (!picked) { setMsg("сначала найди существующий аккаунт", true); return; }
       if (!(await ask("Назначить " + picked.name + "?", "Роль и базовые разрешения сохранятся на сервере."))) return;
       var r = await sb.rpc("staff_assign", { p_user: picked.id, p_role: document.getElementById("role").value });
-      setMsg(r.error ? r.error.message : "назначено", !!r.error);
+      setMsg(r.error ? Kinqsy.errorMessage(r.error, "Не удалось назначить роль.") : "назначено", !!r.error);
       if (!r.error) open("team");
     };
     document.getElementById("list").innerHTML = (res.data || []).map(function (x) {
@@ -379,14 +379,14 @@
       b.onclick = async function () {
         if (!(await ask("Отозвать доступ?", "Сотрудник потеряет кабинет сразу, не только кнопку."))) return;
         var r = await sb.rpc("staff_revoke", { p_user: b.getAttribute("data-id") });
-        setMsg(r.error ? r.error.message : "отозвано", !!r.error);
+        setMsg(r.error ? Kinqsy.errorMessage(r.error, "Не удалось отозвать роль.") : "отозвано", !!r.error);
         if (!r.error) open("team");
       };
     });
     document.querySelectorAll("#list input[data-perm]").forEach(function (c) {
       c.onchange = async function () {
         var r = await sb.rpc("staff_set_perm", { p_user: c.getAttribute("data-user"), p_perm: c.getAttribute("data-perm"), p_on: c.checked });
-        setMsg(r.error ? r.error.message : "разрешение обновлено", !!r.error);
+        setMsg(r.error ? Kinqsy.errorMessage(r.error, "Не удалось обновить разрешение.") : "разрешение обновлено", !!r.error);
       };
     });
   }

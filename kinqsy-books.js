@@ -44,7 +44,7 @@
     var yearFrom = opts.yearFrom ? Number(opts.yearFrom) : 0;
     var yearTo = opts.yearTo ? Number(opts.yearTo) : 0;
     var author = String(opts.author || "").trim();
-    if (!q && !subject && !author) throw new Error("введи название, автора или жанр");
+    if (!q && !subject && !author) throw new Kinqsy.UserError("Введи название, автора или жанр.");
 
     var params = "limit=20";
     if (author) params += "&author=" + encodeURIComponent(author);
@@ -53,7 +53,7 @@
     if (!q && !author && subject) params += "&q=" + encodeURIComponent(subject.replace(/_/g, " "));
 
     var r = await fetch("https://openlibrary.org/search.json?" + params);
-    if (!r.ok) throw new Error("Open Library: " + r.status);
+    if (!r.ok) throw new Kinqsy.UserError("Поиск книг сейчас недоступен. Попробуй позже.");
     var j = await r.json();
     return (j.docs || []).map(mapDoc).filter(function (b) {
       var y = parseInt(b.year, 10);

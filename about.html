@@ -911,12 +911,12 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="kinqsy-keys.js"></script>
-    <script src="kinqsy-films.js"></script>
-    <script src="kinqsy-music.js"></script>
-    <script src="kinqsy-books.js"></script>
-    <script src="kinqsy-games.js"></script>
-    <script src="kinqsy-auth-captcha.js"></script>
-    <script src="kinqsy-core.js?v=friend-invites"></script>
+    <script src="kinqsy-films.js?v=ru-errors-1"></script>
+    <script src="kinqsy-music.js?v=ru-errors-1"></script>
+    <script src="kinqsy-books.js?v=ru-errors-1"></script>
+    <script src="kinqsy-games.js?v=ru-errors-1"></script>
+    <script src="kinqsy-auth-captcha.js?v=ru-errors-1"></script>
+    <script src="kinqsy-core.js?v=ru-errors-1"></script>
     <script>
 (function () {
     var SUPABASE_URL = "https://rgkfegdtxaojceknnzlr.supabase.co";
@@ -1539,7 +1539,7 @@
         if (look.error) {
             var fb = await sb.from("profiles").select("id, display_name, friend_code").ilike("friend_code", code).maybeSingle();
             target = fb.data;
-            if (look.error && !target) { alert(look.error.message); return; }
+            if (look.error && !target) { alert(Kinqsy.errorMessage(look.error, "Не удалось найти пользователя по коду.")); return; }
         } else if (Array.isArray(look.data)) {
             target = look.data[0] || null;
         } else {
@@ -1576,7 +1576,7 @@
             addressee_id: target.id,
             status: "pending"
         });
-        if (error) { alert(Kinqsy.rateLimitMessage(error) || "Не удалось отправить заявку в друзья."); return; }
+        if (error) { alert(Kinqsy.errorMessage(error, "Не удалось отправить заявку в друзья.")); return; }
         document.getElementById("friend-code-input").value = "";
         document.getElementById("friend-invite-notice").hidden = true;
         friendAdd.textContent = "добавить";
@@ -1845,7 +1845,7 @@
             });
             var row = { owner_id: uid, section: sec, mode: mode, friend_ids: mode === "selected" ? ids : [] };
             var up = await sb.from("privacy_settings").upsert(row, { onConflict: "owner_id,section" });
-            if (up.error) { err.textContent = up.error.message; return; }
+            if (up.error) { err.textContent = Kinqsy.errorMessage(up.error, "Не удалось загрузить изображение."); return; }
         }
         err.textContent = "сохранено";
     };
@@ -2072,7 +2072,7 @@
             about_text: about,
             updated_at: new Date().toISOString()
         }, { onConflict: "id" });
-        if (error) { err.textContent = error.message; return; }
+        if (error) { err.textContent = Kinqsy.errorMessage(error, "Не удалось сохранить настройки профиля."); return; }
         closeAboutEdit();
         await loadPublicProfile();
     };
@@ -2168,15 +2168,6 @@
             favorites: fav,
             updated_at: new Date().toISOString()
         }, { onConflict: "id" });
-    }
-
-    function sqlHint(error) {
-        if (!error) return "";
-        var msg = error.message || "";
-        if (msg.indexOf("favorites") !== -1) {
-            return msg + " — SQL: alter table profiles add column if not exists favorites jsonb default '{}'::jsonb;";
-        }
-        return msg;
     }
 
     async function renderFilms(fav) {
@@ -2351,7 +2342,8 @@
         list.push(item);
         var { error } = await saveFavKey(meta.key, list);
         if (error) {
-            if (errEl) errEl.textContent = sqlHint(error);
+            console.warn("Не удалось сохранить избранное", error);
+            if (errEl) errEl.textContent = Kinqsy.errorMessage(error, "Не удалось сохранить избранное.");
             return;
         }
         Object.keys(FAV).forEach(function (k) {
@@ -2467,7 +2459,7 @@
     document.getElementById("film-search").onclick = async function () {
         var err = document.getElementById("film-error");
         err.textContent = "";
-        if (!window.KinqsyFilms) { err.textContent = "нет kinqsy-films.js"; return; }
+        if (!window.KinqsyFilms) { err.textContent = "Не удалось открыть поиск фильмов."; return; }
         if (!KinqsyFilms.hasKey()) {
             err.textContent = "впиши TMDB API Key в kinqsy-keys.js";
             return;
@@ -2483,7 +2475,7 @@
             err.textContent = "";
             paintHits("film-results", list, function (m) { addPin("movie", m); });
         } catch (e) {
-            err.textContent = e.message || "поиск не удался";
+            err.textContent = Kinqsy.errorMessage(e, "Поиск сейчас недоступен. Попробуй позже.");
         }
     };
     document.getElementById("film-q").addEventListener("keydown", function (e) {
@@ -2493,7 +2485,7 @@
     document.getElementById("music-search").onclick = async function () {
         var err = document.getElementById("music-error");
         err.textContent = "";
-        if (!window.KinqsyMusic) { err.textContent = "нет kinqsy-music.js"; return; }
+        if (!window.KinqsyMusic) { err.textContent = "Не удалось открыть поиск музыки."; return; }
         err.textContent = "ищем…";
         try {
             var list = await KinqsyMusic.search({
@@ -2506,7 +2498,7 @@
             err.textContent = "";
             paintHits("music-results", list, function (m) { addPin("music", m); });
         } catch (e) {
-            err.textContent = e.message || "поиск не удался";
+            err.textContent = Kinqsy.errorMessage(e, "Поиск сейчас недоступен. Попробуй позже.");
         }
     };
     document.getElementById("music-q").addEventListener("keydown", function (e) {
@@ -2521,7 +2513,7 @@
     document.getElementById("book-search").onclick = async function () {
         var err = document.getElementById("book-error");
         err.textContent = "";
-        if (!window.KinqsyBooks) { err.textContent = "нет kinqsy-books.js"; return; }
+        if (!window.KinqsyBooks) { err.textContent = "Не удалось открыть поиск книг."; return; }
         err.textContent = "ищем…";
         try {
             var list = await KinqsyBooks.search({
@@ -2534,7 +2526,7 @@
             err.textContent = "";
             paintHits("book-results", list, function (m) { addPin("book", m); });
         } catch (e) {
-            err.textContent = e.message || "поиск не удался";
+            err.textContent = Kinqsy.errorMessage(e, "Поиск сейчас недоступен. Попробуй позже.");
         }
     };
     document.getElementById("book-q").addEventListener("keydown", function (e) {
@@ -2549,14 +2541,14 @@
     document.getElementById("game-search").onclick = async function () {
         var err = document.getElementById("game-error");
         err.textContent = "";
-        if (!window.KinqsyGames) { err.textContent = "нет kinqsy-games.js"; return; }
+        if (!window.KinqsyGames) { err.textContent = "Не удалось открыть поиск игр."; return; }
         err.textContent = "ищем…";
         try {
             var list = await KinqsyGames.search({ q: document.getElementById("game-q").value.trim() });
             err.textContent = "";
             paintHits("game-results", list, function (m) { addPin("game", m); });
         } catch (e) {
-            err.textContent = e.message || "поиск не удался";
+            err.textContent = Kinqsy.errorMessage(e, "Поиск сейчас недоступен. Попробуй позже.");
         }
     };
     document.getElementById("game-q").addEventListener("keydown", function (e) {
@@ -2585,7 +2577,7 @@
     }
 })();
 </script>
-<script src="kinqsy-chat.js"></script>
-<script src="kinqsy-player.js"></script>
+<script src="kinqsy-chat.js?v=ru-errors-1"></script>
+<script src="kinqsy-player.js?v=ru-errors-1"></script>
 </body>
 </html>

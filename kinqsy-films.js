@@ -70,13 +70,13 @@
 
   async function tmdb(path, params) {
     var key = apiKey();
-    if (!key) throw new Error("Нет ключа TMDB. Впиши его в kinqsy-keys.js");
+    if (!key) throw new Kinqsy.UserError("Поиск фильмов пока не настроен.");
     params = params || {};
     params.api_key = key;
     params.language = "ru-RU";
     params.include_adult = "false";
     var r = await fetch(API + path + "?" + qs(params));
-    if (!r.ok) throw new Error("TMDB: " + r.status);
+    if (!r.ok) throw new Kinqsy.UserError("Поиск фильмов сейчас недоступен. Попробуй позже.");
     return r.json();
   }
 
@@ -103,7 +103,7 @@
       if (yearFrom) disc["primary_release_date.gte"] = yearFrom + "-01-01";
       if (yearTo) disc["primary_release_date.lte"] = yearTo + "-12-31";
       if (!genre && !yearFrom && !yearTo) {
-        throw new Error("введи название или выбери жанр / год");
+        throw new Kinqsy.UserError("Введи название или выбери жанр либо год.");
       }
       var found = await tmdb("/discover/movie", disc);
       list = (found.results || []).map(mapMovie);

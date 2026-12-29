@@ -22,9 +22,9 @@
   async function search(opts) {
     opts = opts || {};
     var q = String(opts.q || "").trim();
-    if (q.length < 2) throw new Error("введи название игры");
+    if (q.length < 2) throw new Kinqsy.UserError("Введи название игры.");
     var r = await fetch("https://www.cheapshark.com/api/1.0/games?title=" + encodeURIComponent(q) + "&limit=16");
-    if (!r.ok) throw new Error("поиск игр: " + r.status);
+    if (!r.ok) throw new Kinqsy.UserError("Поиск игр сейчас недоступен. Попробуй позже.");
     var j = await r.json();
     var seen = {};
     return (j || []).map(mapCheap).filter(function (g) {

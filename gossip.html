@@ -281,8 +281,8 @@ input::placeholder, textarea::placeholder { color: rgba(244,227,234,.5); }
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="kinqsy-auth-captcha.js"></script>
-<script src="kinqsy-core.js"></script>
+<script src="kinqsy-auth-captcha.js?v=ru-errors-1"></script>
+<script src="kinqsy-core.js?v=ru-errors-1"></script>
 <script>
 var CATS = ["confessions","stories","relationships","work","life","random","questions"];
 var CAT_LABELS = {
@@ -306,12 +306,7 @@ function esc(s) {
 
 function friendlyError(err, fallback) {
   if (err) console.warn("gossip:", err);
-  var code = err && err.code ? String(err.code) : "";
-  var msg = err && err.message ? String(err.message) : "";
-  if (code === "42501" || /row-level security|not allowed|permission denied/i.test(msg)) return "нет доступа к этой записи";
-  if (code === "28000" || /not authenticated|jwt/i.test(msg)) return "нужен вход";
-  if (/Failed to fetch|NetworkError|timeout/i.test(msg)) return "нет связи, попробуй ещё раз";
-  return fallback || "не получилось, попробуй ещё раз";
+  return Kinqsy.errorMessage(err, fallback);
 }
 
 async function sessionUid() {
@@ -669,9 +664,9 @@ document.getElementById("g-publish").onclick = async function () {
   await loadFeed();
 })();
 </script>
-<script src="kinqsy-player.js"></script>
-<script src="gossip-extra.js"></script>
-<script src="gossip-discuss.js?v=queue-1"></script>
-<script src="kinqsy-chat.js"></script>
+<script src="kinqsy-player.js?v=ru-errors-1"></script>
+<script src="gossip-extra.js?v=ru-errors-1"></script>
+<script src="gossip-discuss.js?v=ru-errors-1"></script>
+<script src="kinqsy-chat.js?v=ru-errors-1"></script>
 </body>
 </html>

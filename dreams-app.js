@@ -226,7 +226,7 @@
       '<div class="post-footer">comments · ' + comments.length + '</div>' +
       '<div class="post-footer-row"><button type="button" class="post-owner-btn" aria-label="меню">⋯</button></div>' +
       '<div class="comments">' + commentsHtml +
-      '<form class="comment-form"><textarea name="content" placeholder="оставить комментарий" maxlength="500" required></textarea>' +
+      '<form class="comment-form" novalidate><textarea name="content" placeholder="оставить комментарий" maxlength="500" required></textarea>' +
       '<button type="submit">отправить</button></form></div>';
 
     var menuBtn = article.querySelector(".post-owner-btn");
@@ -253,7 +253,7 @@
         var reaction = btn.getAttribute("data-reaction");
         await sb.from("reactions").delete().eq("post_id", post.id).eq("user_id", uid);
         var { error } = await sb.from("reactions").insert({ post_id: post.id, user_id: uid, reaction: reaction });
-        if (error) alert(error.message);
+        if (error) alert(Kinqsy.errorMessage(error, "Не удалось поставить реакцию."));
         else loadDreams();
       };
     });
@@ -269,8 +269,13 @@
     var form = article.querySelector(".comment-form");
     form.addEventListener("submit", async function (e) {
       e.preventDefault();
-      var content = form.querySelector('[name="content"]').value.trim();
-      if (!content) return;
+      var input = form.elements.content;
+      var content = input.value.trim();
+      if (!content) {
+        alert("Напиши комментарий.");
+        input.focus();
+        return;
+      }
       var uid = await currentUserId();
       if (!uid) {
         if (window.Kinqsy) Kinqsy.openAuth("login");
@@ -285,7 +290,7 @@
         content: content,
         user_id: uid
       });
-      if (error) alert(error.message);
+      if (error) alert(Kinqsy.errorMessage(error, "Не удалось отправить комментарий."));
       else loadDreams();
     });
 
@@ -392,7 +397,7 @@
     } else if (window.kqDecorPayload) {
       payload.decor = window.kqDecorPayload();
     }
-    if(!payload.decor || payload.decor.v!==3)throw new Error("Редактор композиции ещё не загрузился");
+    if(!payload.decor || payload.decor.v!==3)throw new Kinqsy.UserError("Редактор композиции ещё не загрузился");
     var bg=document.getElementById("compose-post-bg");if(bg)payload.post_bg=bg.value;
     if(window.KQDrafts)draftToken=await window.KQDrafts.publishToken();
     var result;
@@ -401,11 +406,11 @@
       if (!media_url) payload.media_type = null;
       result = await sb.from("posts").update(window.KQMedia ? window.KQMedia.canonicalize(payload) : payload).eq("id", editingPostId).select("id");
       if (!result.error && (!result.data || !result.data.length)) {
-        throw new Error("Пост не обновился: проверь права доступа");
+        throw new Kinqsy.UserError("Пост не обновился: проверь права доступа");
       }
     } else {
       result = await sb.from("posts").insert(window.KQMedia ? window.KQMedia.canonicalize(payload) : payload).select("id");
-      if(!result.error&&(!result.data||!result.data.length))throw new Error("Сервер не подтвердил публикацию");
+      if(!result.error&&(!result.data||!result.data.length))throw new Kinqsy.UserError("Сервер не подтвердил публикацию");
     }
     var error = result.error;
     if (error) throw error;
@@ -414,7 +419,7 @@
     document.getElementById("compose-overlay").classList.remove("open");
     editingPostId = null;
     loadDreams();
-    }catch(error){if(window.KQDrafts)await window.KQDrafts.failed();document.getElementById("compose-error").textContent="Не удалось опубликовать полную композицию: "+(error.message||"ошибка соединения");}
+    }catch(error){if(window.KQDrafts)await window.KQDrafts.failed();document.getElementById("compose-error").textContent="Не удалось опубликовать полную композицию. "+Kinqsy.errorMessage(error, "Попробуй ещё раз.");}
     finally{composeSaving=false;composeOverlay.inert=false;}
   };
 
@@ -446,7 +451,7 @@
       payload.media_type = /\.gif(\?|$)/i.test(mu) ? "gif" : "image";
     }
     var res = await sb.from("posts").update(window.KQMedia ? window.KQMedia.canonicalize(payload) : payload).eq("id", editingPostId).select("id");
-    if (res.error) { err.textContent = res.error.message; return; }
+    if (res.error) { err.textContent = Kinqsy.errorMessage(res.error, "Не удалось сохранить запись."); return; }
     if (!res.data || !res.data.length) { err.textContent = "Пост не обновился: нет доступа"; return; }
     document.getElementById("edit-overlay").classList.remove("open");
     editingPostId = null;
@@ -479,7 +484,7 @@
     var { error } = await sb.from("posts").delete().eq("id", pendingDeletePostId);
     document.getElementById("del-post-modal").classList.remove("open");
     pendingDeletePostId = null;
-    if (error) alert(error.message);
+    if (error) alert(Kinqsy.errorMessage(error, "Не удалось удалить запись."));
     else loadDreams();
   };
 
@@ -533,17 +538,17 @@
     var cid = pendingDeleteComment.id;
     var del = await sb.from("comments").delete().eq("id", cid).select("id");
     if (del.error) {
-      err.textContent = del.error.message;
+      err.textContent = Kinqsy.errorMessage(del.error, "Не удалось удалить комментарий.");
       return;
     }
     if (!del.data || !del.data.length) {
       var del2 = await sb.from("comments").delete().eq("id", Number(cid)).select("id");
       if (del2.error) {
-        err.textContent = del2.error.message;
+        err.textContent = Kinqsy.errorMessage(del2.error, "Не удалось удалить комментарий.");
         return;
       }
       if (!del2.data || !del2.data.length) {
-        err.textContent = "не удалилось — проверь RLS на comments (delete для автора поста)";
+        err.textContent = "Не удалось удалить комментарий. Проверь, что у тебя есть доступ к записи.";
         return;
       }
     }

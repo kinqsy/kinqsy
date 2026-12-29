@@ -4,13 +4,13 @@
   var reasons = ["spam", "abuse", "danger", "privacy", "other"];
   function validId(value) { return /^[1-9][0-9]*$/.test(String(value)) && Number.isSafeInteger(Number(value)); }
   async function send(postId, reason, note) {
-    if (!validId(postId) || reasons.indexOf(reason) < 0 || Array.from(note).length > 1000) throw new Error("Проверь данные жалобы");
+    if (!validId(postId) || reasons.indexOf(reason) < 0 || Array.from(note).length > 1000) throw new Kinqsy.UserError("Проверь данные жалобы");
     var client = global.__kinqsy_sb;
-    if (!client) throw new Error("Нет подключения");
+    if (!client) throw new Kinqsy.UserError("Нет подключения");
     var session = await client.auth.getSession();
     if (session.error) throw session.error;
     var uid = session.data && session.data.session && session.data.session.user.id;
-    if (!uid) throw new Error("Для отправки жалобы войди в аккаунт");
+    if (!uid) throw new Kinqsy.UserError("Для отправки жалобы войди в аккаунт");
     var result = await client.from("gossip_reports").insert({ post_id: Number(postId), user_id: uid, reason: reason, note: note || null });
     if (result.error) {
       if (result.error.code === "23505") return "Жалоба на этот пост уже отправлена";
@@ -34,7 +34,7 @@
         err.textContent = await send(overlay.dataset.postId, document.getElementById("kq-report-reason").value, document.getElementById("kq-report-note").value.trim());
         overlay.dataset.sent = "1";
       } catch (error) {
-        err.textContent = (window.Kinqsy && window.Kinqsy.rateLimitMessage && window.Kinqsy.rateLimitMessage(error)) || (error.message && /войд|данные|подключения/.test(error.message) ? error.message : "Отправка не подтверждена. Проверь соединение перед повторной попыткой.");
+        err.textContent = Kinqsy.errorMessage(error, "Отправка не подтверждена. Проверь соединение перед повторной попыткой.");
       } finally {
         sending = false; this.disabled = overlay.dataset.sent === "1";
       }
