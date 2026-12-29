@@ -875,13 +875,14 @@ a, button, .star, .top-menu .star, input, textarea, .react-btn, .post-menu butto
         <input id="auth-email" type="email">
         <label for="auth-password">пароль</label>
         <input id="auth-password" type="password">
+        <div class="auth-hint" id="signup-rules"></div>
         <div class="auth-actions">
             <button type="button" id="auth-login">войти</button>
             <button type="button" id="auth-signup" class="secondary">регистрация</button>
             <button type="button" id="auth-close" class="secondary">закрыть</button>
             <button type="button" id="auth-logout" class="secondary" style="display:none">выйти</button>
         </div>
-        <div class="auth-error" id="auth-error"></div>
+        <div class="auth-error" id="auth-error" role="status"></div>
         <div class="auth-code" id="auth-code"></div>
     </div>
 </div>
@@ -1216,19 +1217,21 @@ if (mediaFileInput && mediaUrlInput && preview) {
         var email = document.getElementById("auth-email").value.trim();
         var password = document.getElementById("auth-password").value;
         var { error } = await window.KQAuthCaptcha.run(err, captcha => sb.auth.signInWithPassword({ options: captcha, email: email, password: password }));
-        if (error) { err.textContent = error.message; return; }
+        if (error) { err.textContent = Kinqsy.authError(error); return; }
         closeAuth();
         openCompose();
     };
 
+    document.getElementById("signup-rules").textContent = "Для регистрации нужны почта и пароль. " + Kinqsy.passwordRules;
     var __authSignupBtn = document.getElementById("auth-signup");
     if (__authSignupBtn) __authSignupBtn.onclick = async function () {
         var err = document.getElementById("auth-error");
         err.textContent = "";
         var email = document.getElementById("auth-email").value.trim();
         var password = document.getElementById("auth-password").value;
+        if ((err.textContent = Kinqsy.passwordProblem(password))) return;
         var { data, error } = await window.KQAuthCaptcha.run(err, captcha => sb.auth.signUp({ options: captcha, email: email, password: password }));
-        if (error) { err.textContent = error.message; return; }
+        if (error) { err.textContent = Kinqsy.authError(error); return; }
         err.textContent = data && data.session ? "регистрация завершена" : "Если требуется подтверждение, проверь почту, затем войди.";
     };
 

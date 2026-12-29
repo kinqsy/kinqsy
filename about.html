@@ -780,6 +780,7 @@
                 <button type="button" class="auth-mode active" id="mode-login" data-mode="login">вход</button>
                 <button type="button" class="auth-mode" id="mode-signup" data-mode="signup">регистрация</button>
             </div>
+            <div id="auth-hint" class="auth-hint"></div>
             <div id="signup-only" style="display:none">
                 <label for="auth-nick">ник</label>
                 <input id="auth-nick" type="text" maxlength="32" placeholder="например mary" autocomplete="nickname">
@@ -792,7 +793,7 @@
                 <button type="button" id="auth-submit">войти</button>
                 <button type="button" id="auth-close" class="secondary">закрыть</button>
             </div>
-            <div class="auth-error" id="auth-error"></div>
+            <div class="auth-error" id="auth-error" role="status"></div>
         </div>
     </div>
 
@@ -1901,7 +1902,7 @@
         if (hint) {
             if (isForgot) hint.textContent = "Пришлём письмо со ссылкой. Открой его и задай новый пароль.";
             else if (isNewPass) hint.textContent = Kinqsy.passwordHint;
-            else if (isSignup) hint.textContent = "Почта + пароль. Юз можно оставить пустым.";
+            else if (isSignup) hint.textContent = "Ник можно пропустить. После регистрации проверь почту. " + Kinqsy.passwordRules;
             else hint.textContent = "";
         }
         document.getElementById("mode-login").classList.toggle("active", authMode === "login");
@@ -1937,13 +1938,13 @@
             if (!email) { err.textContent = "введи почту"; return; }
             err.textContent = "отправляем…";
             var fr = await window.KQAuthCaptcha.run(err, captcha => sb.auth.resetPasswordForEmail(email, { redirectTo: redirectTo(), ...captcha }));
-            if (fr.error) { err.textContent = fr.error.message; return; }
+            if (fr.error) { err.textContent = Kinqsy.authError(fr.error); return; }
             err.textContent = "письмо отправлено. открой ссылку (проверь спам).";
             return;
         }
 
         if (authMode === "newpass") {
-            if (!password || password.length < 6) { err.textContent = "пароль минимум 6 символов"; return; }
+            if ((err.textContent = Kinqsy.passwordProblem(password))) return;
             var p2 = document.getElementById("auth-password2").value || "";
             if (password !== p2) { err.textContent = "пароли не совпадают"; return; }
             err.textContent = "сохраняем…";
@@ -1955,16 +1956,13 @@
         }
 
         if (!email || !password) { err.textContent = "введи почту и пароль"; return; }
-        if (password.length < 6) { err.textContent = "пароль минимум 6 символов"; return; }
+        if (authMode === "signup" && (err.textContent = Kinqsy.passwordProblem(password))) return;
 
         if (authMode === "login") {
             err.textContent = "вход…";
             var res = await window.KQAuthCaptcha.run(err, captcha => sb.auth.signInWithPassword({ options: captcha, email: email, password: password }));
             if (res.error) {
-                var m = res.error.message || "";
-                if (/invalid login/i.test(m)) err.textContent = "неверная почта или пароль";
-                else if (/email not confirmed/i.test(m)) err.textContent = "подтверди почту или попроси админа в Supabase → Users";
-                else err.textContent = m;
+                err.textContent = Kinqsy.authError(res.error);
                 return;
             }
             closeAuth();
@@ -1999,10 +1997,7 @@
             }
         }));
         if (error) {
-            var em = error.message || "";
-            if (/already/i.test(em)) err.textContent = "почта уже есть — войди или «забыла пароль»";
-            else if (/database/i.test(em)) err.textContent = "ошибка на сервере (profiles) — создай юзера в Supabase → Users";
-            else err.textContent = em;
+            err.textContent = Kinqsy.authError(error);
             return;
         }
         if (!data || !data.session) {

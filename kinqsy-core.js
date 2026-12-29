@@ -243,7 +243,7 @@
       '<button type="button" id="auth-close" class="secondary">закрыть</button>',
       "</div>",
       '<button type="button" class="auth-link" id="auth-forgot">забыла пароль?</button>',
-      '<div class="auth-error" id="auth-error"></div>',
+      '<div class="auth-error" id="auth-error" role="status"></div>',
       "</div>"
     ].join("");
     document.body.appendChild(overlay);
@@ -314,7 +314,7 @@
       if (isForgot) hint.textContent = "Пришлём письмо со ссылкой для сброса. Если в письме есть код, его можно ввести здесь.";
       else if (isCode) hint.textContent = "Код из письма KINQSY. Обычно 6 цифр.";
       else if (isNewPass) hint.textContent = passwordHint;
-      else if (isSignup) hint.textContent = "Почта + пароль. Юз можно не заполнять. Подтверди почту по письму.";
+      else if (isSignup) hint.textContent = "Ник можно пропустить. После регистрации проверь почту. " + passwordRules;
       else hint.textContent = "";
     }
     var ml = document.getElementById("mode-login");
@@ -404,7 +404,7 @@
         if (!email) { err.textContent = "введи почту"; return; }
         err.textContent = "отправляем…";
         var fr = await window.KQAuthCaptcha.run(err, captcha => sb.auth.resetPasswordForEmail(email, { redirectTo: redirectTo(), ...captcha }));
-        if (fr.error) { err.textContent = fr.error.message; return; }
+        if (fr.error) { err.textContent = authError(fr.error); return; }
         pendingEmail = email;
         pendingOtpType = "recovery";
         setAuthMode("code");
@@ -422,7 +422,7 @@
           token: token,
           type: pendingOtpType
         });
-        if (vr.error) { err.textContent = vr.error.message || "неверный или старый код"; return; }
+        if (vr.error) { err.textContent = authError(vr.error); return; }
         if (pendingOtpType === "recovery") {
           recoveryFlow = true;
           setAuthMode("newpass");
@@ -437,7 +437,7 @@
       }
 
       if (authMode === "newpass") {
-        if (!password || password.length < 6) { err.textContent = "пароль минимум 6 символов"; return; }
+        if ((err.textContent = passwordProblem(password))) return;
         var p2 = pass2El ? pass2El.value : "";
         if (password !== p2) { err.textContent = "пароли не совпадают"; return; }
         err.textContent = "сохраняем…";
@@ -454,16 +454,13 @@
       }
 
       if (!email || !password) { err.textContent = "введи почту и пароль"; return; }
-      if (password.length < 6) { err.textContent = "пароль минимум 6 символов"; return; }
+      if (authMode === "signup" && (err.textContent = passwordProblem(password))) return;
 
       if (authMode === "login") {
         err.textContent = "вход…";
         var res = await window.KQAuthCaptcha.run(err, captcha => sb.auth.signInWithPassword({ options: captcha, email: email, password: password }));
         if (res.error) {
-          var m = res.error.message || "";
-          if (/invalid login/i.test(m)) err.textContent = "неверная почта или пароль";
-          else if (/email not confirmed/i.test(m)) err.textContent = "подтверди почту по письму или попроси админа подтвердить в Supabase";
-          else err.textContent = m;
+          err.textContent = authError(res.error);
           return;
         }
         kqReadyAuth();
@@ -495,10 +492,7 @@
         }
       }));
       if (signed.error) {
-        var em = signed.error.message || "";
-        if (/already/i.test(em)) err.textContent = "эта почта уже есть — нажми «вход» или «забыла пароль»";
-        else if (/database/i.test(em)) err.textContent = "ошибка профиля на сервере — напиши админу (триггер profiles)";
-        else err.textContent = em;
+        err.textContent = authError(signed.error);
         return;
       }
       if (!signed.data || !signed.data.session) {
@@ -938,7 +932,7 @@
     document.getElementById("acc-newcode").onclick = async function () {
       var n = makeFriendCode();
       var up = await getClient().from("profiles").update({ friend_code: n, updated_at: new Date().toISOString() }).eq("id", uid);
-      if (up.error) err.textContent = up.error.message;
+      if (up.error) err.textContent = authError(up.error);
       else document.getElementById("acc-code").textContent = n;
     };
     async function signOutAccount(scope, button) {
@@ -1088,7 +1082,35 @@
     return match ? "Слишком часто. Повтори через " + Math.max(1, Number(match[1])) + " с." : "Слишком часто. Попробуй позже.";
   }
 
-  var passwordHint = "Используй заглавную и строчную латинские буквы, цифру и спецсимвол, например !. Введи одинаковый пароль в оба поля.";
+  var passwordRules = "Минимум 6 символов. Нужны маленькая и большая латинские буквы (a и A), цифра и спецсимвол (например, ! или ?).";
+  var passwordHint = passwordRules + " Повтори пароль во втором поле.";
+
+  function passwordProblem(value) {
+    var missing = [];
+    if (!/[a-z]/.test(value)) missing.push("маленькую латинскую букву (a)");
+    if (!/[A-Z]/.test(value)) missing.push("большую латинскую букву (A)");
+    if (!/[0-9]/.test(value)) missing.push("цифру");
+    if (!/[!-/:-@[-\x60{-~]/.test(value)) missing.push("спецсимвол (например, !)");
+    if (missing.length) return "Добавь в пароль " + missing.join(", ") + ".";
+    return value.length < 6 ? "Введи не меньше 6 символов." : "";
+  }
+
+  function authError(error) {
+    var message = error.message || "";
+    var key = (error.code || "") + " " + message;
+    if (/^(Слишком много запросов|Проверка или запрос|Не удалось)/.test(message)) return message;
+    if (/should contain at least one character|password should be at least/i.test(key)) return passwordRules;
+    if (/weak_password|pwned/i.test(key)) return "Этот пароль небезопасен. Придумай другой, более длинный пароль.";
+    if (/invalid.credentials|invalid login/i.test(key)) return "Неверная почта или пароль.";
+    if (/email.not.confirmed/i.test(key)) return "Подтверди почту по ссылке из письма, затем войди.";
+    if (/already|email_exists|user_exists/i.test(key)) return "Эта почта уже зарегистрирована. Войди или восстанови пароль.";
+    if (/email_address_invalid|invalid email|email.*invalid/i.test(key)) return "Проверь адрес почты. Например, name@example.com.";
+    if (error.status === 429 || /rate.limit|after .*seconds/i.test(key)) return "Слишком много попыток. Подожди немного и попробуй снова.";
+    if (/otp_expired|token.*expired/i.test(key)) return "Код неверный или устарел. Запроси новое письмо.";
+    if (/signup_disabled|signups not allowed/i.test(key)) return "Регистрация временно закрыта.";
+    if (/fetch|network/i.test(key)) return "Проверь подключение к интернету и попробуй снова.";
+    return "Не удалось выполнить запрос. Попробуй позже. Если ошибка повторится, напиши администратору.";
+  }
   function passwordError(error) {
     if (error.code === "same_password") return "Выбери пароль, который отличается от прежнего.";
     if (/should contain at least one character of each/i.test(error.message)) return passwordHint;
@@ -1096,6 +1118,7 @@
     return "Не удалось сохранить пароль. Попробуй ещё раз или запроси новое письмо для сброса.";
   }
   global.Kinqsy = {
+    passwordRules, passwordProblem, authError,
     passwordHint: passwordHint,
     passwordError: passwordError,
     rateLimitMessage: rateLimitMessage,
