@@ -312,6 +312,9 @@
         }
         .friend-code-box.show { display: block; }
         .friend-code-box strong { letter-spacing: 1px; }
+        #friend-invite-copy { margin-left: 8px; }
+        #friend-invite-link { display: block; width: 100%; margin-top: 8px; }
+        #friend-invite-link[hidden] { display: none; }
         .pending-list { margin-top: 12px; font-size: 13px; font-family: Arial, sans-serif; }
         .pending-item {
             display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -732,9 +735,15 @@
 <section class="profile-module" data-module="friends">
             <h2>Friends</h2>
             <div class="friends-row" id="friends-row"></div>
-            <div class="friend-code-box" id="my-code-box">твой код: <strong id="my-friend-code">—</strong></div>
+            <div class="friend-code-box" id="my-code-box">
+                твой код: <strong id="my-friend-code">—</strong>
+                <button type="button" class="ghost-btn" id="friend-invite-copy" disabled>Скопировать ссылку-приглашение</button>
+                <input type="url" id="friend-invite-link" aria-label="Ссылка-приглашение" readonly hidden>
+                <div id="friend-invite-copy-status" role="status"></div>
+            </div>
+            <p class="section-hint" id="friend-invite-notice" hidden></p>
             <div class="friend-tools" id="friend-tools">
-                <input id="friend-code-input" type="text" placeholder="код дружбы (KQ-XXXXXX)" maxlength="16">
+                <input id="friend-code-input" type="text" aria-label="Код дружбы подруги" placeholder="код дружбы (KQ-XXXXXX)" maxlength="16">
                 <button type="button" id="friend-add-btn">добавить</button>
                 <button type="button" id="privacy-open-btn">приватность</button>
             </div>
@@ -919,6 +928,8 @@
     var MAX_FRIENDS = 5;
     var viewedProfileId = null;
     var viewedProfile = null;
+    var friendInvite = Kinqsy.inviteFromUrl();
+    var hasFriendInvite = getU() === "me" && new URLSearchParams(location.search).has("invite");
 
     var presenceLabels = {
         online: "онлайн", offline: "оффлайн", invisible: "невидимка", sleep: "сплю"
@@ -1204,6 +1215,25 @@
             aboutStep("finally clear loader");
             aboutClearLoader();
         }
+        if (location.hash === "#pending-list" && await canEditThisProfile()) {
+            document.getElementById("pending-list").scrollIntoView({ block: "start" });
+        }
+        if (hasFriendInvite && await canEditThisProfile()) {
+            var input = document.getElementById("friend-code-input");
+            var notice = document.getElementById("friend-invite-notice");
+            notice.hidden = false;
+            if (friendInvite) {
+                input.value = friendInvite;
+                notice.textContent = "Тебя пригласили в друзья. Отправь заявку, чтобы подруга могла её принять.";
+                var add = document.getElementById("friend-add-btn");
+                add.textContent = "Отправить заявку";
+                add.focus();
+            } else {
+                notice.textContent = "Ссылка-приглашение неполная или неверная. Попроси подругу прислать новую.";
+                input.focus();
+            }
+
+        }
     }
 
     async function refreshOwnerTools() {
@@ -1211,45 +1241,39 @@
         enableModuleSort(mine);
         var tools = document.getElementById("friend-tools");
         var codeBox = document.getElementById("my-code-box");
+        var copy = document.getElementById("friend-invite-copy");
         if (mine) {
             tools.classList.add("show");
             codeBox.classList.add("show");
-            if (viewedProfile && viewedProfile.friend_code) {
-                document.getElementById("my-friend-code").textContent = viewedProfile.friend_code;
-            } else {
-                // ensure code exists
-                var uid = await currentUserId();
-                if (uid) {
-                    var code = "KQ-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-                    var { data: updated, error: upErr } = await sb.from("profiles")
-                        .update({ friend_code: code, updated_at: new Date().toISOString() })
-                        .eq("id", uid)
-                        .is("friend_code", null)
-                        .select("friend_code")
-                        .maybeSingle();
-                    if (upErr) console.error(upErr);
-                    if (updated && updated.friend_code) {
-                        document.getElementById("my-friend-code").textContent = updated.friend_code;
-                    } else {
-                        var { data: again } = await sb.from("profiles").select("friend_code").eq("id", uid).maybeSingle();
-                        if (again && again.friend_code) {
-                            document.getElementById("my-friend-code").textContent = again.friend_code;
-                        } else {
-                            var { data: forced } = await sb.from("profiles").update({
-                                friend_code: code, updated_at: new Date().toISOString()
-                            }).eq("id", uid).select("friend_code").maybeSingle();
-                            document.getElementById("my-friend-code").textContent =
-                                (forced && forced.friend_code) ? forced.friend_code : code;
-                        }
-                    }
-                }
-            }
+            var code = Kinqsy.normalizeFriendCode(viewedProfile && viewedProfile.friend_code) ||
+                await Kinqsy.ensureFriendCode(viewedProfileId);
+            document.getElementById("my-friend-code").textContent = code || "—";
+            copy.disabled = !code;
         } else {
             tools.classList.remove("show");
-            // show code only on own profile
             codeBox.classList.remove("show");
+            copy.disabled = true;
         }
     }
+
+    document.getElementById("friend-invite-copy").onclick = async function () {
+        var code = Kinqsy.normalizeFriendCode(document.getElementById("my-friend-code").textContent);
+        if (!code) return;
+        var url = new URL(Kinqsy.friendInvitePath(code), location.href).href;
+        var status = document.getElementById("friend-invite-copy-status");
+        var field = document.getElementById("friend-invite-link");
+        try {
+            await navigator.clipboard.writeText(url);
+            field.hidden = true;
+            status.textContent = "Ссылка скопирована.";
+        } catch (e) {
+            field.value = url;
+            field.hidden = false;
+            status.textContent = "Скопируй ссылку из поля.";
+            field.focus();
+            field.select();
+        }
+    };
 
     function renderFriendSlots(friends) {
         var row = document.getElementById("friends-row");
@@ -1489,7 +1513,20 @@
         });
     }
 
-    document.getElementById("friend-add-btn").onclick = async function () {
+    var friendAdd = document.getElementById("friend-add-btn");
+    friendAdd.onclick = async function () {
+        if (friendAdd.disabled) return;
+        friendAdd.disabled = true;
+        try {
+            await sendFriendRequest();
+        } catch (e) {
+            alert("Не удалось отправить заявку. Попробуй ещё раз.");
+        } finally {
+            friendAdd.disabled = false;
+        }
+    };
+
+    async function sendFriendRequest() {
         var uid = await currentUserId();
         if (!uid) return;
         if (!(await canEditThisProfile())) return;
@@ -1508,7 +1545,10 @@
         } else {
             target = look.data;
         }
-        if (!target) { alert("Код не найден"); return; }
+        if (!target) {
+            alert(code === friendInvite ? "Приглашение больше не действует. Попроси подругу прислать новую ссылку." : "Код не найден");
+            return;
+        }
         if (target.id === uid) { alert("Это твой код"); return; }
 
         // count my accepted
@@ -1536,11 +1576,13 @@
             addressee_id: target.id,
             status: "pending"
         });
-        if (error) { alert(error.message); return; }
+        if (error) { alert(Kinqsy.rateLimitMessage(error) || "Не удалось отправить заявку в друзья."); return; }
         document.getElementById("friend-code-input").value = "";
+        document.getElementById("friend-invite-notice").hidden = true;
+        friendAdd.textContent = "добавить";
         alert("Заявка отправлена @" + (target.display_name || ""));
         loadFriends();
-    };
+    }
 
     function makeEditable(el, field, maxLen) {
         el.classList.add("editable");

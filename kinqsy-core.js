@@ -17,7 +17,9 @@
     return global.__kinqsy_sb;
   }
 
-  var recoveryFlow = new URLSearchParams((location.hash || "").replace(/^#/, "")).get("type") === "recovery";
+  var authCallback = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+  var authCallbackCode = new URLSearchParams(location.search).has("code");
+  var recoveryFlow = authCallback.get("type") === "recovery";
   var sb = getClient();
 
   function getU() {
@@ -28,6 +30,27 @@
 
   function menuUrl(page) {
     return page + "?u=" + encodeURIComponent(getU());
+  }
+
+  function navigateWithinSite(page) {
+    if (global.top === global) location.replace(page);
+    else global.top.postMessage({ type: "kq-nav", path: page }, location.origin);
+  }
+
+  function inviteFromUrl() {
+    var params = new URLSearchParams(location.search);
+    return /\/about\.html$/.test(location.pathname) && params.get("u") === "me"
+      ? normalizeFriendCode(params.get("invite")) : "";
+  }
+
+  function friendInvitePath(code) {
+    return "about.html?u=me&invite=" + encodeURIComponent(code);
+  }
+
+  function goToFriendInvite(code) {
+    if (!code) return false;
+    navigateWithinSite(friendInvitePath(code));
+    return true;
   }
 
   function fixMenu() {
@@ -314,7 +337,9 @@
       if (isForgot) hint.textContent = "Пришлём письмо со ссылкой для сброса. Если в письме есть код, его можно ввести здесь.";
       else if (isCode) hint.textContent = "Код из письма KINQSY. Обычно 6 цифр.";
       else if (isNewPass) hint.textContent = passwordHint;
-      else if (isSignup) hint.textContent = "Ник можно пропустить. После регистрации проверь почту. " + passwordRules;
+      else if (isSignup) hint.textContent = (inviteFromUrl() ? "Тебя пригласили в друзья. " : "") +
+        "Ник можно пропустить. После регистрации проверь почту. " + passwordRules;
+      else if (authMode === "login" && inviteFromUrl()) hint.textContent = "Войди, чтобы отправить заявку в друзья.";
       else hint.textContent = "";
     }
     var ml = document.getElementById("mode-login");
@@ -431,6 +456,7 @@
         }
         kqReadyAuth();
         closeAuth();
+        if (goToFriendInvite(inviteFromUrl())) return;
         if (typeof onLoginSuccess === "function") await onLoginSuccess();
         else location.reload();
         return;
@@ -447,6 +473,7 @@
         err.textContent = "пароль обновлён — можно пользоваться сайтом";
         setTimeout(function () {
           closeAuth();
+          if (goToFriendInvite(inviteFromUrl())) return;
           if (typeof onLoginSuccess === "function") onLoginSuccess();
           else location.reload();
         }, 800);
@@ -465,6 +492,7 @@
         }
         kqReadyAuth();
         closeAuth();
+        if (goToFriendInvite(inviteFromUrl())) return;
         if (typeof onLoginSuccess === "function") await onLoginSuccess();
         else location.reload();
         return;
@@ -482,13 +510,14 @@
         return;
       }
       err.textContent = "создаём…";
+      var invite = inviteFromUrl();
       var signed = await window.KQAuthCaptcha.run(err, captcha => sb.auth.signUp({
         email: email,
         password: password,
         options: {
           ...captcha,
           emailRedirectTo: redirectTo(),
-          data: { display_name: nick }
+          data: { display_name: nick, ...(invite ? { friend_invite: invite } : {}) }
         }
       }));
       if (signed.error) {
@@ -506,6 +535,7 @@
       if (!own.data || own.error) { closeAuth(); showProfileUnavailable(); return; }
       kqReadyAuth();
       closeAuth();
+      if (goToFriendInvite(invite)) return;
       if (typeof onLoginSuccess === "function") await onLoginSuccess();
       else location.reload();
       } catch (error) {
@@ -683,6 +713,10 @@
     if (mode === "guest") {
       if (title) title.textContent = "нужен вход";
       if (text) text.textContent = "Чужой дневник закрыт. Гости не читают записи. Зарегистрируйся или войди.";
+      if (opts.page === "about" && inviteFromUrl()) {
+        if (title) title.textContent = "приглашение в друзья";
+        if (text) text.textContent = "Зарегистрируйся или войди, чтобы отправить заявку.";
+      }
       if (su) su.style.display = "block";
       document.body.appendChild(gate);
     } else {
@@ -713,6 +747,10 @@
     return !!(c && /^KQ-[A-Z0-9]{6}$/.test(String(c).toUpperCase()));
   }
 
+  function normalizeFriendCode(code) {
+    return isGoodFriendCode(code) ? String(code).toUpperCase() : "";
+  }
+
   async function ensureFriendCode(uid) {
     if (!uid) return "";
     sb = getClient();
@@ -720,11 +758,15 @@
     var cur = data && data.friend_code;
     if (isGoodFriendCode(cur)) return String(cur).toUpperCase();
     var code = makeFriendCode();
-    var up = await sb.from("profiles").update({
+    var update = sb.from("profiles").update({
       friend_code: code,
       updated_at: new Date().toISOString()
-    }).eq("id", uid).select("friend_code").maybeSingle();
-    return (up.data && up.data.friend_code) ? up.data.friend_code : code;
+    }).eq("id", uid);
+    var up = await (cur == null ? update.is("friend_code", null) : update.eq("friend_code", cur))
+      .select("friend_code").maybeSingle();
+    if (up.data) return normalizeFriendCode(up.data.friend_code);
+    var latest = await sb.from("profiles").select("friend_code").eq("id", uid).maybeSingle();
+    return normalizeFriendCode(latest.data && latest.data.friend_code);
   }
 
   function deviceId() {
@@ -1029,13 +1071,18 @@
       sbAuth.auth.getSession().then(function (res) {
         var session = res && res.data && res.data.session;
         if (session) {
+          if (!recoveryFlow && (authCallback.get("type") === "signup" || authCallbackCode)) {
+            // The email callback keeps its existing URL, including on another device.
+            var invite = normalizeFriendCode((session.user.user_metadata || {}).friend_invite);
+            if (goToFriendInvite(invite)) return;
+          }
           kqReadyAuth();
           if (recoveryFlow) openAuth("newpass");
         } else {
-          openAuth("login");
+          openAuth(inviteFromUrl() ? "signup" : "login");
         }
       }).catch(function () {
-        openAuth("login");
+        openAuth(inviteFromUrl() ? "signup" : "login");
       });
     } else {
       openAuth("login");
@@ -1138,6 +1185,9 @@
     refreshChip: refreshChip,
     openAccount: openAccount,
     makeFriendCode: makeFriendCode,
+    normalizeFriendCode: normalizeFriendCode,
+    inviteFromUrl: inviteFromUrl,
+    friendInvitePath: friendInvitePath,
     ensureFriendCode: ensureFriendCode,
     init: init,
     areFriends: areFriends,

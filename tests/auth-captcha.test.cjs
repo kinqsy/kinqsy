@@ -121,7 +121,7 @@ test("all Auth call sites pass the CAPTCHA token and preserve signup and recover
     for (const [, expression, method] of calls) {
       let captured;
       const context = {
-        err: {}, email: "example@example.test", password: "password", nick: "Example",
+        err: {}, email: "example@example.test", password: "password", nick: "Example", invite: "KQ-ABC234",
         redirectTo: () => "https://example.test/callback",
         sb: { auth: { [method]: (...args) => { captured = args; } } },
         window: { KQAuthCaptcha: { run: (_, request) => request({ captchaToken: "test-token" }) } }
@@ -133,6 +133,7 @@ test("all Auth call sites pass the CAPTCHA token and preserve signup and recover
       if (method === "signUp" && count === 3) {
         assert.equal(options.emailRedirectTo, context.redirectTo());
         assert.equal(options.data.display_name, context.nick);
+        if (file === "kinqsy-core.js") assert.equal(options.data.friend_invite, context.invite);
       }
     }
   }
