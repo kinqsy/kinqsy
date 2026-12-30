@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>О KINQSY — дневники, сновидения и самовыражение</title>
+    <meta name="description" content="KINQSY — социальная сеть личных дневников, сновидений и самовыражения. Приватные Notes и Dreams, обсуждения в Gossip, музыка и до пяти друзей.">
+    <link rel="canonical" href="https://kinqsy.lol/project.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="KINQSY">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:title" content="О KINQSY — дневники, сновидения и самовыражение">
+    <meta property="og:description" content="KINQSY — социальная сеть личных дневников, сновидений и самовыражения. Приватные Notes и Dreams, обсуждения в Gossip, музыка и до пяти друзей.">
+    <meta property="og:url" content="https://kinqsy.lol/project.html">
+    <meta property="og:image" content="https://kinqsy.lol/icon-512.png">
+    <meta property="og:image:alt" content="Иконка KINQSY">
+    <link rel="icon" href="icon-192.png" type="image/png">
+    <link rel="stylesheet" href="kinqsy-theme.css?v=notifications-1">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            display: grid;
+            align-items: center;
+            justify-items: center;
+            min-height: 100vh;
+            min-height: 100svh;
+            margin: 0;
+            padding: clamp(16px, 5vw, 56px);
+            color: var(--kq-ink);
+            background: url("project-bg.jpg") center / cover no-repeat #efb4cc;
+            font-family: Georgia, serif;
+        }
+        .project-card {
+            width: min(100%, 760px);
+            padding: clamp(24px, 6vw, 60px);
+            border: 1px solid #fff9fb;
+            border-radius: var(--kq-radius-end);
+            background: #fff3f7;
+            box-shadow: 0 25px 70px #1a0f1445;
+        }
+        .project-card h1 {
+            margin: 0;
+            font: 400 clamp(44px, 8vw, 82px)/0.98 "Bodoni 72", Didot, "Bodoni MT", Georgia, serif;
+            letter-spacing: -0.055em;
+        }
+        .project-intro {
+            max-width: 35ch;
+            margin: 20px 0 0;
+            color: #492937;
+            font-size: clamp(19px, 3vw, 25px);
+            line-height: 1.4;
+        }
+        .project-features {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px 30px;
+            margin: 28px 0;
+            padding: 22px 0 22px 1.1em;
+            border-block: 1px solid #ebcbd7;
+            font-size: 16px;
+            line-height: 1.55;
+        }
+        .project-features li::marker { color: #9c4a67; }
+        .project-features a { color: #813650; text-underline-offset: 0.18em; }
+        .project-actions { margin: 0; }
+        .project-open {
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+            min-height: 44px;
+            padding: 10px 20px;
+            border-radius: 999px;
+            background: var(--kq-pink-deep);
+            color: #301e28;
+            font: 700 15px/1.2 Arial, sans-serif;
+            text-decoration: none;
+        }
+        .project-open:hover { background: var(--kq-pink); }
+        .project-card a:focus-visible { outline: 2px solid #813650; outline-offset: 4px; }
+        @media (max-width: 580px) {
+            .project-features { grid-template-columns: 1fr; gap: 10px; }
+        }
+    </style>
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "@id": "https://kinqsy.lol/#webapp",
+        "name": "KINQSY",
+        "url": "https://kinqsy.lol/",
+        "description": "KINQSY — социальная сеть личных дневников, сновидений и самовыражения. Приватные Notes и Dreams, обсуждения в Gossip, музыка и до пяти друзей.",
+        "applicationCategory": "SocialNetworkingApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "ru",
+        "image": "https://kinqsy.lol/icon-512.png"
+    }
+    </script>
+</head>
+<body>
+    <main class="project-card">
+        <h1>О KINQSY</h1>
+        <p class="project-intro">KINQSY — социальная сеть личных дневников, сновидений, самовыражения и вдохновения.</p>
+        <ul class="project-features">
+            <li>В приватных Notes можно вести личный дневник, а в Dreams — записывать сновидения.</li>
+            <li>После входа в аккаунт в разделе <a href="gossip.html">Gossip</a> можно общаться и делиться вдохновением.</li>
+            <li>Страницы можно персонализировать и добавить музыку в плеер.</li>
+            <li>В друзья можно добавить до пяти человек.</li>
+        </ul>
+        <p class="project-actions"><a class="project-open" href="/">Открыть KINQSY <span aria-hidden="true">→</span></a></p>
+    </main>
+</body>
+</html>
