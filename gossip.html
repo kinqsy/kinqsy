@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="kinqsy-skins.css">
 <link rel="stylesheet" href="kinqsy-finish.css">
 <link rel="stylesheet" href="gossip-player.css">
+<link rel="stylesheet" href="kinqsy-layout.css?v=creative-posts-1">
 <style>
 * { box-sizing: border-box; }
 html, body { margin: 0; background: #000; min-height: 100%; }
@@ -142,6 +143,9 @@ input, textarea, select { font-family: inherit; }
 .compose select option { background: #1a0f14; color: #f4e3ea; }
 input::placeholder, textarea::placeholder { color: rgba(244,227,234,.5); }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.compose .compose-preview-box { margin: 12px 0; border: 1px solid rgba(240,201,214,.35); border-radius: 12px; }
+.compose .kql-tools input[type="range"] { width: 90px; }
+.compose .kql-tools-sel input[type="color"] { width: 42px; }
 .compose .row select { flex: 1 1 150px; width: auto; margin: 0; }
 .ghost { border: 0; background: #f0c9d6; color: #3a2030; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-family: inherit; }
 .friend-pick { max-height: 120px; overflow: auto; font-size: 13px; display: none; margin-bottom: 8px; }
@@ -196,10 +200,6 @@ input::placeholder, textarea::placeholder { color: rgba(244,227,234,.5); }
 .g-bottom { position: relative; z-index: 5; width: 100%; max-width: none; margin-top: auto; }
 .g-bottom footer { display: block; min-height: 0; padding: 4px 16px 18px; text-align: center; letter-spacing: .12em; }
 .g-bottom .support-line a { letter-spacing: .16em; }
-#g-board { position: relative; min-height: 280px; margin: 8px 0 12px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px dashed rgba(240,201,214,.35); overflow: hidden; }
-.g-obj { position: absolute; box-sizing: border-box; padding: 4px; border: 1px dashed rgba(240,201,214,.4); overflow: hidden; touch-action: none; }
-.g-obj img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.g-handle { position: absolute; right: 2px; bottom: 2px; width: 12px; height: 12px; background: #f0c9d6; border-radius: 2px; cursor: nwse-resize; }
 #g-topic-search, #g-topic-name { width: 100%; margin: 6px 0; padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.1); color: #f6dce8; }
 .card { scroll-margin-top: 62px; }
 </style>
@@ -229,9 +229,38 @@ input::placeholder, textarea::placeholder { color: rgba(244,227,234,.5); }
       <div class="kq-tagline">things I probably shouldn't publish</div>
     </header>
     <div class="filters" id="filters"></div>
-    <div class="compose" id="compose">
-      <input id="g-title" maxlength="120" placeholder="заголовок">
-      <textarea id="g-text" rows="5" maxlength="6000" placeholder="текст"></textarea>
+    <div class="compose" id="compose" data-kql-editor data-kql-canvas>
+      <input id="compose-title" maxlength="120" placeholder="заголовок" aria-label="Заголовок">
+      <textarea id="compose-content" rows="5" maxlength="6000" placeholder="текст" aria-label="Текст"></textarea>
+      <div id="kqd-object-tools"></div>
+      <div id="kqd-selection-tools"></div>
+      <div id="kq-sticker-pop" style="display:none"></div>
+      <div class="compose-preview-box" aria-label="Предпросмотр публикации"></div>
+      <details>
+        <summary>Оформление текста</summary>
+        <label for="compose-title-font">шрифт заголовка</label>
+        <select id="compose-title-font">
+          <option value="Georgia, serif">Georgia</option>
+          <option value="Arial, sans-serif">Arial</option>
+          <option value="ui-monospace, monospace">моноширинный</option>
+        </select>
+        <label for="compose-body-font">шрифт текста</label>
+        <select id="compose-body-font">
+          <option value="Georgia, serif">Georgia</option>
+          <option value="Arial, sans-serif">Arial</option>
+          <option value="ui-monospace, monospace">моноширинный</option>
+        </select>
+        <label for="compose-title-size">размер заголовка</label>
+        <input id="compose-title-size" type="range" min="16" max="64" value="28">
+        <label for="compose-body-size">размер текста</label>
+        <input id="compose-body-size" type="range" min="12" max="28" value="16">
+        <label for="compose-title-color">цвет заголовка</label>
+        <input id="compose-title-color" type="color" value="#fbeaf1">
+        <label for="compose-body-color">цвет текста</label>
+        <input id="compose-body-color" type="color" value="#f4e3ea">
+      </details>
+      <span id="g-topic-now" class="pill" style="display:none"></span>
+      <input type="hidden" id="g-topic-id">
       <div class="row">
         <select id="g-cat"></select>
         <select id="g-mode">
@@ -253,7 +282,7 @@ input::placeholder, textarea::placeholder { color: rgba(244,227,234,.5); }
         <button type="button" class="ghost" id="g-publish">опубликовать</button>
         <button type="button" class="ghost" id="g-cancel">закрыть</button>
       </div>
-      <div id="g-err"></div>
+      <div id="g-err" role="status"></div>
     </div>
       <div id="feed"></div>
     </div>
@@ -491,6 +520,7 @@ async function loadFeed() {
     if (cRes.error) box.innerHTML = '<div class="soft">комментарии временно недоступны</div>';
     else box.innerHTML = commentsHtml(row.id, byPost[row.id] || [], enabled);
   });
+  if (window.gossipDecorateFeed) await window.gossipDecorateFeed(feed);
   if (/^#g-\d+$/.test(location.hash)) {
     var target = document.getElementById(location.hash.slice(1));
     if (target) target.scrollIntoView({ block: "start" });
@@ -601,6 +631,7 @@ async function openCompose() {
     return;
   }
   document.getElementById("compose").classList.add("open");
+  if (window.KQL && window.KQL.compose) window.KQL.compose.refresh();
   document.getElementById("compose").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -612,8 +643,8 @@ document.getElementById("g-publish").onclick = async function () {
   if (!myId) { err.textContent = "нужен вход"; return; }
   var mode = document.getElementById("g-mode").value;
   var vis = document.getElementById("g-vis").value;
-  var title = document.getElementById("g-title").value.trim();
-  var text = document.getElementById("g-text").value.trim();
+  var title = document.getElementById("compose-title").value.trim();
+  var text = document.getElementById("compose-content").value.trim();
   var alias = document.getElementById("g-alias").value.trim();
   if (!title) { err.textContent = "напиши заголовок"; return; }
   if (!text) { err.textContent = "напиши текст"; return; }
@@ -623,6 +654,14 @@ document.getElementById("g-publish").onclick = async function () {
     document.querySelectorAll("#g-selected input:checked").forEach(function (x) { selected.push(x.value); });
     if (!selected.length) { err.textContent = "выбери хотя бы одного друга"; return; }
   }
+  var editor = window.KQL && window.KQL.compose;
+  if (!editor) { err.textContent = "Редактор ещё не загрузился."; return; }
+  if (editor.isUploading()) { err.textContent = "Дождись загрузки изображения."; return; }
+  var decor = editor.decor();
+  decor.titleFont = document.getElementById("compose-title-font").value;
+  decor.bodyFont = document.getElementById("compose-body-font").value;
+  decor.titleColor = document.getElementById("compose-title-color").value;
+  decor.bodyColor = document.getElementById("compose-body-color").value;
   var row = {
     user_id: myId,
     category: "gossip",
@@ -635,21 +674,32 @@ document.getElementById("g-publish").onclick = async function () {
     visible_to: vis === "selected" ? selected : null,
     comments_enabled: document.getElementById("g-comments").checked,
     topic_id: (document.getElementById("g-topic-id") && document.getElementById("g-topic-id").value) || null,
-    decor: window.gossipDecor ? window.gossipDecor() : null
+    decor: decor
   };
   if (!row.topic_id) delete row.topic_id;
   btn.disabled = true;
-  var res = await sb.from("posts").insert(row);
-  btn.disabled = false;
+  var compose = document.getElementById("compose");
+  compose.inert = true;
+  var res;
+  try {
+    res = await sb.from("posts").insert(row);
+  } catch (error) {
+    res = { error: error };
+  } finally {
+    compose.inert = false;
+    btn.disabled = false;
+  }
   if (res.error) { err.textContent = friendlyError(res.error, "не получилось опубликовать. тема и текст на месте"); return; }
-  document.getElementById("g-title").value = "";
-  document.getElementById("g-text").value = "";
+  document.getElementById("compose-title").value = "";
+  document.getElementById("compose-content").value = "";
   document.getElementById("g-alias").value = "";
-  document.getElementById("compose").classList.remove("open");
+  editor.reset();
+  document.getElementById("kq-sticker-pop").style.display = "none";
+  compose.classList.remove("open");
   loadFeed();
 };
 
-(async function init() {
+document.addEventListener("DOMContentLoaded", async function init() {
   var sel = document.getElementById("g-cat");
   CATS.forEach(function (c) {
     var o = document.createElement("option");
@@ -674,10 +724,12 @@ document.getElementById("g-publish").onclick = async function () {
 
   myId = await sessionUid();
   await loadFeed();
-})();
+});
 </script>
 <script src="kinqsy-player.js?v=ru-errors-1"></script>
-<script src="gossip-extra.js?v=ru-errors-1"></script>
+<script src="kinqsy-stickers.js?v=ru-errors-1"></script>
+<script src="kinqsy-layout.js?v=creative-posts-1"></script>
+<script src="gossip-extra.js?v=creative-posts-1"></script>
 <script src="gossip-discuss.js?v=ru-errors-1"></script>
 <script src="kinqsy-chat.js?v=ru-errors-1"></script>
 </body>

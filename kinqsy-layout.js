@@ -232,14 +232,14 @@
   var compose = null;
 
   function attachCompose() {
-    var box = document.querySelector("#compose-overlay .compose-preview-box");
+    var box = document.querySelector("#compose-overlay .compose-preview-box, [data-kql-editor] .compose-preview-box");
     if (!box || compose) return;
     box.classList.remove("kq-board", "kq-flow", "kq-sticker-canvas");
     box.classList.add("kql-box");
     var sbc = function () { return g.__kinqsy_sb || null; };
     var objs = [], sel = null, uidSeq = 0;
-    var notesCanvas = !!document.querySelector("#compose-overlay[data-kql-free]");
-    var prefs = { titleAlign: "left", bodyAlign: "left", pad: 3, canvas: notesCanvas, height: 70, heightMode: "auto" };
+    var startsOnCanvas = !!box.closest("[data-kql-free], [data-kql-canvas]");
+    var prefs = { titleAlign: "left", bodyAlign: "left", pad: 3, canvas: startsOnCanvas, height: 70, heightMode: "auto" };
 
     function val(id, d) { var e = document.getElementById(id); return e && e.value !== "" ? e.value : d; }
     function meta() {
@@ -357,6 +357,8 @@
       [textEdit,textFont,textSize,textAlign,textColor,bBold,bItalic].forEach(function(e){e.style.display=txt ? "" : "none";});
       if (txt) {
         var M=meta(), S=sizes();
+        var mainField = o.role && document.getElementById(o.role === "title" ? "compose-title" : "compose-content");
+        textEdit.maxLength = mainField && mainField.maxLength >= 0 ? mainField.maxLength : 50000;
         textEdit.value=o.role === "title" ? M.title : o.role === "body" ? M.text : o.text;
         textFont.value=o.role === "title" ? M.titleFont : o.role === "body" ? M.bodyFont : o.font;
         textSize.value=o.role === "title" ? S.titleSize : o.role === "body" ? S.bodySize : o.size;
@@ -486,7 +488,7 @@
       window.addEventListener("pointermove",move); window.addEventListener("pointerup",done); window.addEventListener("pointercancel",done);
     }
     function textObject(role, x, y, w) {
-      return cleanObj({id:nid(),type:"text",role:role,text:"текст",mode:"front",x:x,y:y,w:w,z:objs.length+1});
+      return cleanObj({id:nid(),type:"text",role:role,text:"текст",color:meta().bodyColor,mode:"front",x:x,y:y,w:w,z:objs.length+1});
     }
     function seedText() { objs.push(textObject("title",3,3,94),textObject("body",3,12,94)); }
     function convertCanvas() {
@@ -568,6 +570,7 @@
       if (!f.size) { say("файл пуст"); return; }
       if (f.size > MAX_BYTES) { say("файл больше 8 МБ"); return; }
       if (imgCount() >= MAX_IMG || objs.length >= MAX_OBJS) { say("достигнут лимит объектов"); return; }
+      var uploadObjects = objs;
       file.disabled = true;
       try {
       var sb = sbc(); if (!sb) { say("нет подключения"); return; }
@@ -576,12 +579,13 @@
       say("загрузка…");
       var path = sess.user.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 7) + "." + EXT[f.type];
       var up = await sb.storage.from("media").upload(path, f, { upsert: false, contentType: f.type });
+      if (uploadObjects !== objs) return;
       if (up.error) { say("не удалось загрузить файл"); return; }
       var url = sb.storage.from("media").getPublicUrl(path).data.publicUrl;
       var o = { id: nid(), type: "image", mode: prefs.canvas ? "front" : "square", side: "left", anchor: 0, x: 8, y: 8, w: 34, pad: 2, src: url, ar: 1.5 };
       appendObject(o); sel = o.id; say(""); measureImage(url, o); refresh();
       } catch (error) {
-        say("Не удалось загрузить изображение. Проверь соединение и повтори.");
+        if (uploadObjects === objs) say("Не удалось загрузить изображение. Проверь соединение и повтори.");
       } finally {
         file.disabled = false;
       }
@@ -597,9 +601,9 @@
       ensureMedia();
       return g.KQMedia ? g.KQMedia.canonicalize({ v: 3, titleSize: s.titleSize, bodySize: s.bodySize, titleAlign: prefs.titleAlign, bodyAlign: prefs.bodyAlign, pad: prefs.pad, canvas: prefs.canvas, height: prefs.height, heightMode: prefs.heightMode, objs: currentLayout().objs }) : { v: 3, titleSize: s.titleSize, bodySize: s.bodySize, titleAlign: prefs.titleAlign, bodyAlign: prefs.bodyAlign, pad: prefs.pad, canvas: prefs.canvas, height: prefs.height, heightMode: prefs.heightMode, objs: currentLayout().objs };
     }
-    function reset() { objs = []; sel = null; prefs = { titleAlign: "left", bodyAlign: "left", pad: 3, canvas: notesCanvas, height: 70, heightMode: "auto" }; if(notesCanvas)seedText(); if (ta) ta.value = "left"; if (ba) ba.value = "left"; if (pr) pr.value = "3"; refresh(); }
+    function reset() { objs = []; sel = null; prefs = { titleAlign: "left", bodyAlign: "left", pad: 3, canvas: startsOnCanvas, height: 70, heightMode: "auto" }; if(startsOnCanvas)seedText(); if (ta) ta.value = "left"; if (ba) ba.value = "left"; if (pr) pr.value = "3"; refresh(); }
     function load(d) {
-      prefs = {titleAlign:"left",bodyAlign:"left",pad:3,canvas:notesCanvas,height:70,heightMode:"auto"};
+      prefs = {titleAlign:"left",bodyAlign:"left",pad:3,canvas:startsOnCanvas,height:70,heightMode:"auto"};
       try { if (typeof d === "string") d = JSON.parse(d); } catch (e) { d = null; }
       objs = []; sel = null;
       if (d && d.v === 3) {
@@ -618,8 +622,8 @@
       refresh();
     }
 
-    if(notesCanvas) seedText();
-    compose = { refresh: refresh, addSticker: addSticker, decor: decor, reset: reset, load: load, _objs: function () { return objs; } };
+    if(startsOnCanvas) seedText();
+    compose = { refresh: refresh, addSticker: addSticker, decor: decor, reset: reset, load: load, isUploading: function () { return file.disabled; }, _objs: function () { return objs; } };
     g.KQL.compose = compose;
     ["compose-title", "compose-content", "compose-title-font", "compose-body-font", "compose-title-color", "compose-body-color", "compose-media-url", "compose-title-size", "compose-body-size"].forEach(function (id) {
       var e = document.getElementById(id);

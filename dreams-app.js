@@ -78,12 +78,13 @@
   function openEdit(post) {
     if(window.KQDrafts) window.KQDrafts.beforeOpen();
     editingPostId = post.id;
-    if (post.decor && post.decor.v === 3 && window.KQL && window.KQL.compose) {
+    if (window.KQL && window.KQL.compose && window.KQL.hasLayout(post)) {
       ["title", "content", "media-url", "title-font", "body-font", "title-color", "body-color", "title-size", "body-size"].forEach(function (key) {
         var field = document.getElementById("compose-" + key);
         var property = key.replace(/-/g, "_");
         if (field) field.value = post[property] == null ? "" : post[property];
       });
+      document.getElementById("compose-post-bg").value = post.post_bg || "glass";
       window.KQL.compose.load(post.decor);
       document.getElementById("compose-error").textContent = "";
       document.getElementById("compose-overlay").classList.add("open");
@@ -372,6 +373,10 @@
     err.textContent = "";
     var uid = await currentUserId();
     if (!uid) { err.textContent = "нужен вход"; return; }
+    if (window.KQL && window.KQL.compose && window.KQL.compose.isUploading()) {
+      err.textContent = "Дождись загрузки изображения.";
+      return;
+    }
     var title = document.getElementById("compose-title").value.trim();
     var content = document.getElementById("compose-content").value.trim();
     if (!title && !content && !document.getElementById("compose-media-url").value && !(window.KQL && window.KQL.compose && window.KQL.compose.decor().objs.some(function(o){return !o.role;}))) { err.textContent = "пустой пост"; return; }

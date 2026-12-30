@@ -2,8 +2,6 @@
 (function () {
   var sb = window.__kinqsy_sb;
   var activeTopic = null;
-  var boardItems = [];
-  var drag = null;
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -124,159 +122,8 @@
     loadTopics("");
   }
 
-  function boardEl() { return document.getElementById("g-board"); }
-
-  function renderBoard() {
-    var el = boardEl();
-    if (!el) return;
-    el.innerHTML = "";
-    boardItems.slice().sort(function (a, b) { return a.z - b.z; }).forEach(function (it) {
-      var n = document.createElement("div");
-      n.className = "g-obj";
-      n.style.left = it.x + "px";
-      n.style.top = it.y + "px";
-      n.style.width = it.w + "px";
-      n.style.height = it.h + "px";
-      n.style.zIndex = String(it.z);
-      if (it.type === "text" || it.type === "title") {
-        n.contentEditable = "true";
-        n.textContent = it.text || "";
-        n.style.fontFamily = it.font || "Georgia, serif";
-        n.style.color = it.color || "#f6dce8";
-        n.style.fontSize = (it.size || (it.type === "title" ? 28 : 16)) + "px";
-        n.oninput = function () { it.text = n.textContent; };
-      } else {
-        var img = document.createElement("img");
-        img.src = it.src || "";
-        img.alt = "";
-        img.draggable = false;
-        n.appendChild(img);
-      }
-      var h = document.createElement("i");
-      h.className = "g-handle";
-      n.appendChild(h);
-      n.onpointerdown = function (e) {
-        if (e.target === h) {
-          drag = { it: it, mode: "size", x: e.clientX, y: e.clientY, w: it.w, h: it.h };
-        } else {
-          drag = { it: it, mode: "move", x: e.clientX, y: e.clientY, ox: it.x, oy: it.y };
-        }
-        n.setPointerCapture(e.pointerId);
-      };
-      n.onpointermove = function (e) {
-        if (!drag || drag.it !== it) return;
-        if (drag.mode === "move") {
-          it.x = Math.max(0, drag.ox + e.clientX - drag.x);
-          it.y = Math.max(0, drag.oy + e.clientY - drag.y);
-        } else {
-          it.w = Math.max(40, drag.w + e.clientX - drag.x);
-          it.h = Math.max(24, drag.h + e.clientY - drag.y);
-        }
-        n.style.left = it.x + "px";
-        n.style.top = it.y + "px";
-        n.style.width = it.w + "px";
-        n.style.height = it.h + "px";
-      };
-      n.onpointerup = function () { drag = null; };
-      el.appendChild(n);
-    });
-  }
-
-  function addItem(type, extra) {
-    var n = boardItems.length + 1;
-    boardItems.push(Object.assign({
-      id: "o" + Date.now(), type: type, x: 12 + n * 8, y: 12 + n * 8,
-      w: type === "title" ? 220 : 160, h: type === "text" ? 80 : 120, z: n,
-      text: type === "title" ? "заголовок" : "текст", font: "Georgia, serif",
-      color: "#f6dce8", size: type === "title" ? 28 : 16
-    }, extra || {}));
-    renderBoard();
-  }
-
-  window.gossipDecor = function () {
-    return { layout: boardItems };
-  };
-  window.gossipSetDecor = function (d) {
-    boardItems = (d && d.layout) ? d.layout.slice() : [];
-    renderBoard();
-  };
-
-  function mountBoard() {
-    var compose = document.getElementById("compose");
-    if (!compose || document.getElementById("g-board")) return;
-    var bar = document.createElement("div");
-    bar.className = "row";
-    bar.innerHTML =
-      '<span id="g-topic-now" class="pill" style="display:none"></span>' +
-      '<button type="button" class="pill" id="g-add-title">заголовок</button>' +
-      '<button type="button" class="pill" id="g-add-text">текст</button>' +
-      '<button type="button" class="pill" id="g-add-img">фото/gif</button>' +
-      '<button type="button" class="pill" id="g-add-sticker">стикер</button>' +
-      '<input type="hidden" id="g-topic-id">';
-    compose.insertBefore(bar, compose.querySelector(".row"));
-    var board = document.createElement("div");
-    board.id = "g-board";
-    compose.insertBefore(board, bar.nextSibling);
-    document.getElementById("g-add-title").onclick = function () { addItem("title"); };
-    document.getElementById("g-add-text").onclick = function () { addItem("text"); };
-    document.getElementById("g-add-img").onclick = function () {
-      var inp = document.createElement("input");
-      inp.type = "file";
-      inp.accept = "image/png,image/jpeg,image/gif,image/webp";
-      inp.onchange = async function () {
-        var f = inp.files && inp.files[0];
-        if (!f || !sb) return;
-        var session = await sb.auth.getSession();
-        var uid = session.data && session.data.session && session.data.session.user.id;
-        if (!uid) return;
-        var path = uid + "/gossip-" + Date.now() + "-" + Math.random().toString(36).slice(2) + (/\.gif$/i.test(f.name) ? ".gif" : ".img");
-        var up = await sb.storage.from("media").upload(path, f, { contentType: f.type || "image/jpeg" });
-        var err = document.getElementById("g-err");
-        if (up.error) { if (err) err.textContent = "файл не загрузился"; return; }
-        var signed = await sb.storage.from("media").createSignedUrl(path, 60 * 60);
-        addItem("image", { path: path, src: signed.data && signed.data.signedUrl, w: 180, h: 140 });
-      };
-      inp.click();
-    };
-    document.getElementById("g-add-sticker").onclick = async function () {
-      var res = await sb.from("stickers").select("id, text, kind").limit(80);
-      var err = document.getElementById("g-err");
-      var dock = document.getElementById("g-sticker-dock");
-      if (!dock) {
-        dock = document.createElement("div");
-        dock.id = "g-sticker-dock";
-        dock.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;max-height:140px;overflow:auto";
-        document.getElementById("g-board").before(dock);
-      }
-      if (res.error || !res.data || !res.data.length) { if (err) err.textContent = "стикеры недоступны"; return; }
-      dock.innerHTML = "";
-      res.data.forEach(function (s) {
-        var b = document.createElement("button");
-        b.type = "button";
-        b.className = "pill";
-        b.textContent = s.text || s.kind || "стикер";
-        b.onclick = function () {
-          addItem("text", { text: s.text || "", stickerId: s.id, w: 120, h: 48, size: 22 });
-        };
-        dock.appendChild(b);
-      });
-    };
-  }
-
-  var oldPublish = null;
-  function wrapPublish() {
-    var btn = document.getElementById("g-publish");
-    if (!btn || btn.getAttribute("data-wrap")) return;
-    btn.setAttribute("data-wrap", "1");
-    oldPublish = btn.onclick;
-    btn.onclick = async function () {
-      if (oldPublish) await oldPublish.call(btn);
-    };
-  }
-
   document.addEventListener("DOMContentLoaded", function () {
     mountTopics();
-    mountBoard();
     var banner = document.createElement("div");
     banner.id = "g-thread";
     banner.className = "soft";
@@ -285,36 +132,57 @@
     if (feed && feed.parentNode) feed.parentNode.insertBefore(banner, feed);
   });
 
-  var orig = window.loadFeed;
-  window.loadFeed = async function () {
-    if (orig) await orig();
+  window.gossipDecorateFeed = async function (feed) {
     if (!sb) return;
-    var labels = await sb.from("gossip_topic_labels").select("post_id, topic_id, topic_name");
-    var byId = {};
-    (labels.data || []).forEach(function (r) { if (r.topic_id) byId[r.post_id] = r; });
-    document.querySelectorAll("#feed .card").forEach(function (card) {
-      var id = Number(String(card.id).replace("g-", ""));
-      var info = byId[id];
+    var cards = new Map();
+    feed.querySelectorAll(".card").forEach(function (card) {
+      cards.set(card.id.slice(2), card);
+    });
+    var ids = Array.from(cards.keys());
+    if (!ids.length) return;
+    var results = await Promise.all([
+      sb.from("gossip_topic_labels").select("post_id, topic_id, topic_name").in("post_id", ids),
+      sb.from("gossip_layouts").select("id, decor").in("id", ids)
+    ]);
+    var labels = results[0], lay = results[1];
+    (labels.data || []).forEach(function (info) {
+      var card = cards.get(String(info.post_id));
+      if (!info.topic_id || !card || !card.isConnected) return;
       var topicEl = card.querySelector(".g-topic");
       var catEl = card.querySelector(".g-cat");
-      if (info) {
-        if (topicEl) topicEl.textContent = "тема: " + info.topic_name;
-        if (catEl) catEl.textContent = "";
-      }
+      if (topicEl) topicEl.textContent = "тема: " + info.topic_name;
+      if (catEl) catEl.textContent = "";
     });
-    var ids = [];
-    document.querySelectorAll("#feed .card").forEach(function (card) {
-      ids.push(Number(String(card.id).replace("g-", "")));
-    });
-    if (!ids.length) return;
-    var lay = await sb.from("gossip_layouts").select("id, decor").in("id", ids);
     for (var i = 0; i < (lay.data || []).length; i++) {
       var row = lay.data[i];
-      var card = document.getElementById("g-" + row.id);
-      var items = row.decor && row.decor.layout;
-      if (!card || !items || !items.length) continue;
+      var card = cards.get(String(row.id));
+      if (!card || !card.isConnected) continue;
       var body = card.querySelector(".body");
       if (!body) continue;
+      var title = card.querySelector("h3");
+      var decor = row.decor;
+      if (typeof decor === "string") {
+        try { decor = JSON.parse(decor); } catch (_) { continue; }
+      }
+      var layout = decor && window.KQL && window.KQL.fromPost({
+        decor: decor,
+        title: title && title.textContent,
+        content: body.textContent,
+        title_font: decor.titleFont,
+        body_font: decor.bodyFont,
+        title_color: decor.titleColor || "#fbeaf1",
+        body_color: decor.bodyColor || "#f4e3ea"
+      });
+      if (layout) {
+        var layoutHost = document.createElement("div");
+        layoutHost.className = "kq-layout-host";
+        window.KQL.render(layoutHost, layout);
+        if (title) title.remove();
+        body.replaceWith(layoutHost);
+        continue;
+      }
+      var items = decor && decor.layout;
+      if (!items || !items.length) continue;
       var plain = body.textContent;
       body.textContent = "";
       body.style.position = "relative";
