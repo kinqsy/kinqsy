@@ -26,9 +26,19 @@
             min-height: 100svh;
             margin: 0;
             padding: clamp(16px, 5vw, 56px);
+            isolation: isolate;
             color: var(--kq-ink);
-            background: url("project-bg.jpg") center / cover no-repeat #efb4cc;
+            background: #efb4cc;
             font-family: Georgia, serif;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            inset: -32px;
+            z-index: -1;
+            background: url("project-bg.jpg") center / cover no-repeat;
+            filter: blur(16px);
+            pointer-events: none;
         }
         .project-card {
             width: min(100%, 760px);
