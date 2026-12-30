@@ -2,15 +2,31 @@
 <html lang="ru">
 <head>
 <script src="kinqsy-boot.js"></script>
-<script>
-    if (!(new URLSearchParams(location.search).get("u") || "").trim()) {
-        document.documentElement.classList.add("kq-home-entry");
-    }
-</script>
 <script src="kinqsy-media.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KINQSY.LOL</title>
+    <title>KINQSY — социальная сеть дневников и сновидений</title>
+    <meta name="description" content="KINQSY — социальная сеть личных дневников, сновидений и самовыражения. Приватные Notes и Dreams, обсуждения в Gossip, музыка и до пяти друзей.">
+    <link rel="canonical" href="https://kinqsy.lol/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="KINQSY">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:title" content="KINQSY — социальная сеть дневников и сновидений">
+    <meta property="og:description" content="KINQSY — социальная сеть личных дневников, сновидений и самовыражения. Приватные Notes и Dreams, обсуждения в Gossip, музыка и до пяти друзей.">
+    <meta property="og:url" content="https://kinqsy.lol/">
+    <meta property="og:image" content="https://kinqsy.lol/icon-512.png">
+    <meta property="og:image:alt" content="Иконка KINQSY">
+    <script>
+        if ((new URLSearchParams(location.search).get("u") || "").trim()) {
+            const robots = document.createElement("meta");
+            robots.name = "robots";
+            robots.content = "noindex";
+            document.head.appendChild(robots);
+            document.querySelector('link[rel="canonical"]').remove();
+        } else {
+            document.documentElement.classList.add("kq-home-entry");
+        }
+    </script>
     <link rel="icon" href="icon-192.png" type="image/png">
     <link rel="stylesheet" href="kinqsy-theme.css?v=notifications-1">
     <link rel="stylesheet" href="kinqsy-skins.css">
@@ -19,6 +35,21 @@
         * { box-sizing: border-box; }
         html.kq-home-entry body > :not(#auth-overlay) { visibility: hidden; }
         html.kq-home-entry #auth-close { display: none; }
+        #auth-overlay #home-project-link { margin-top: 6px; text-align: center; }
+        #auth-overlay #home-project-link a {
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            padding: 6px 16px;
+            border: 1px solid #e8bbc9;
+            border-radius: 999px;
+            color: #5a3040;
+            background: #f9e3eb;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        #auth-overlay #home-project-link a:hover { background: var(--kq-pink-deep); }
+        #auth-overlay #home-project-link a:focus-visible { outline: 2px solid #813650; outline-offset: 3px; }
         ::selection { background: rgba(240, 201, 214, 0.9); color: #3a2030; }
         body, body * {
             user-select: none;
@@ -226,7 +257,7 @@
 
     <footer>
         <div>© 2026 kinqsy.lol</div>
-<div></div>
+        <div class="auth-hint" id="home-project-link"><a href="project.html">О KINQSY</a></div>
     </footer></div>
 
     <a href="#top" class="back-to-top-fixed" aria-label="Наверх">↑</a>
@@ -317,6 +348,7 @@
             if (!me) {
                 if (document.documentElement.classList.contains("kq-home-entry")) {
                     Kinqsy.openAuth("login");
+                    document.getElementById("auth-modal").appendChild(document.getElementById("home-project-link"));
                     document.documentElement.classList.remove("kq-wait");
                 } else {
                     if (latest) latest.innerHTML = "";
